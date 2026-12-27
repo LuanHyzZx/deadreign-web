@@ -32,7 +32,7 @@
     #hitmarker::before { width: 100%; height: 2px; top: 50%; left: 0; margin-top: -1px; }
     #hitmarker::after { width: 2px; height: 100%; left: 50%; top: 0; margin-left: -1px; }
 
-    /* ===== MENU INICIAL COM VÍDEO MP4 100% PROPORCIONAL ===== */
+    /* ===== MENU INICIAL 100% ADAPTADO À TELA ===== */
     #main-menu {
       position: fixed;
       inset: 0;
@@ -51,12 +51,10 @@
 
     #menu-stage {
       position: relative;
-      width: min(100vw, calc(100vh * 16 / 9));
-      height: min(100vh, calc(100vw * 9 / 16));
-      aspect-ratio: 16 / 9;
+      width: 100vw;
+      height: 100vh;
       overflow: hidden;
       background: #090b0f;
-      box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
     }
     #menu-bg-gif {
       width: 100%;
@@ -65,14 +63,16 @@
       display: block;
       background: #090b0f;
       pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
     }
+    #menu-bg-gif.ready { opacity: 1; }
 
-    /* Hotspots mapeados sobre os 5 botões do canto inferior esquerdo do menu.mp4 */
     .menu-hotspot {
       position: absolute;
       left: 0.8%;
-      width: 21.0%;
-      height: 4.0%;
+      width: 22.0%;
+      height: 4.3%;
       background: transparent;
       border: 1px solid transparent;
       border-radius: 3px;
@@ -86,13 +86,13 @@
       border-color: rgba(255, 255, 255, 0.55);
       box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
     }
-    #hs-continue { top: 72.5%; }
-    #hs-create   { top: 77.4%; }
-    #hs-settings { top: 82.3%; }
-    #hs-credits  { top: 87.2%; }
-    #hs-exit     { top: 92.1%; }
+    #hs-continue { top: 69.8%; }
+    #hs-create   { top: 74.4%; }
+    #hs-settings { top: 78.9%; }
+    #hs-credits  { top: 83.4%; }
+    #hs-exit     { top: 87.9%; }
 
-    /* ===== TELA DE PARTIDAS (partidas-bg.jpg) ===== */
+    /* ===== TELA DE PARTIDAS (100% TELA CHEIA) ===== */
     #dr-screen {
       position: fixed;
       inset: 0;
@@ -107,20 +107,13 @@
 
     #dr-stage {
       position: relative;
-      width: min(100vw, calc(100vh * 16 / 9));
-      height: min(100vh, calc(100vw * 9 / 16));
-      aspect-ratio: 16 / 9;
+      width: 100vw;
+      height: 100vh;
       background: #141619 url('partidas-bg.jpg') center/cover no-repeat;
-      box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
       overflow: hidden;
     }
 
-    .dr-hotspot {
-      position: absolute;
-      background: transparent;
-      border: none;
-      cursor: pointer;
-    }
+    .dr-hotspot { position: absolute; background: transparent; border: none; cursor: pointer; }
     .dr-hotspot:active { background: rgba(255,255,255,0.1); }
     #dr-btn-voltar     { top: 0; left: 0; width: 15%; height: 9.5%; }
     #dr-tab-partidas   { top: 18%; left: 24%; width: 26%; height: 9.5%; }
@@ -148,7 +141,6 @@
       justify-content: center;
       align-items: center;
       padding: 12px 16px;
-      box-sizing: border-box;
     }
 
     .dr-main-btn {
@@ -168,136 +160,24 @@
     .dr-main-btn:hover { background: rgba(70, 76, 86, 0.95); }
     .dr-main-btn:active { transform: scale(0.96); }
 
-    /* Lista de partidas salvas (5 por página, sem rolagem) */
-    .dr-saves-list {
-      width: 100%;
-      height: calc(100% - 42px);
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      justify-content: flex-start;
-      overflow: hidden;
-    }
-    .dr-save-card {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      height: calc((100% - 28px) / 5);
-      min-height: 46px;
-      padding: 5px 12px;
-      background: rgba(24, 27, 32, 0.88);
-      border: 1px solid rgba(255,255,255,0.22);
-      border-radius: 6px;
-      box-sizing: border-box;
-    }
-    .dr-save-thumb {
-      height: 100%;
-      aspect-ratio: 16 / 9;
-      object-fit: cover;
-      border-radius: 4px;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: #0e1116;
-      flex-shrink: 0;
-    }
-    .dr-save-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .dr-save-name {
-      font-size: 14px;
-      font-weight: 900;
-      letter-spacing: 0.06em;
-      color: #f9fafb;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .dr-save-meta {
-      font-size: 11px;
-      color: #cbd5e1;
-      font-weight: 700;
-      margin-top: 1px;
-    }
-    .dr-play-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 999px;
-      border: 1.5px solid rgba(255,255,255,0.65);
-      background: rgba(58, 63, 71, 0.9);
-      color: #fff;
-      font-size: 15px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
+    .dr-saves-list { width: 100%; height: calc(100% - 42px); display: flex; flex-direction: column; gap: 7px; justify-content: flex-start; overflow: hidden; }
+    .dr-save-card { display: flex; align-items: center; gap: 12px; height: calc((100% - 28px) / 5); min-height: 46px; padding: 5px 12px; background: rgba(24, 27, 32, 0.88); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; }
+    .dr-save-thumb { height: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #0e1116; flex-shrink: 0; }
+    .dr-save-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+    .dr-save-name { font-size: 14px; font-weight: 900; letter-spacing: 0.06em; color: #f9fafb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dr-save-meta { font-size: 11px; color: #cbd5e1; font-weight: 700; margin-top: 1px; }
+    .dr-play-btn { width: 38px; height: 38px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.65); background: rgba(58, 63, 71, 0.9); color: #fff; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
     .dr-play-btn:active { transform: scale(0.92); }
-    .dr-del-btn {
-      width: 30px;
-      height: 30px;
-      border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.18);
-      background: rgba(120, 28, 28, 0.55);
-      color: #fecaca;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
+    .dr-del-btn { width: 30px; height: 30px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); background: rgba(120, 28, 28, 0.55); color: #fecaca; font-size: 12px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 
-    .dr-pagination {
-      height: 36px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      margin-top: 6px;
-      font-size: 12px;
-      font-weight: 800;
-      color: #e5e7eb;
-    }
-    .dr-arrow-btn {
-      width: 40px;
-      height: 30px;
-      font-size: 16px;
-      font-weight: 900;
-      color: #fff;
-      background: rgba(45, 49, 56, 0.92);
-      border: 1px solid rgba(255,255,255,0.45);
-      border-radius: 5px;
-      cursor: pointer;
-    }
+    .dr-pagination { height: 36px; display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 6px; font-size: 12px; font-weight: 800; color: #e5e7eb; }
+    .dr-arrow-btn { width: 40px; height: 30px; font-size: 16px; font-weight: 900; color: #fff; background: rgba(45, 49, 56, 0.92); border: 1px solid rgba(255,255,255,0.45); border-radius: 5px; cursor: pointer; }
     .dr-arrow-btn:disabled { opacity: 0.3; cursor: default; }
     .dr-empty { color: #e5e7eb; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
 
-    /* Modais secundários (Criar Jogo, Configurações, Créditos) */
-    .menu-submodal {
-      position: fixed;
-      inset: 0;
-      z-index: 125;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-      background: rgba(6, 8, 12, 0.68);
-      backdrop-filter: blur(6px);
-    }
+    .menu-submodal { position: fixed; inset: 0; z-index: 125; display: none; align-items: center; justify-content: center; padding: 14px; background: rgba(6, 8, 12, 0.68); backdrop-filter: blur(6px); }
     .menu-submodal.show { display: flex; }
-    .menu-card {
-      width: 100%;
-      max-width: 560px;
-      max-height: 92vh;
-      overflow-y: auto;
-      background: rgba(14, 17, 22, 0.94);
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 14px;
-      padding: 16px 18px;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.7);
-    }
+    .menu-card { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: rgba(14, 17, 22, 0.94); border: 1px solid rgba(255,255,255,0.18); border-radius: 14px; padding: 16px 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.7); }
     .menu-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 10px; margin-bottom: 12px; }
     .menu-title { font-size: 18px; font-weight: 900; letter-spacing: 0.06em; color: #f9fafb; }
     .menu-sub { font-size: 11px; color: #9ca3af; margin-top: 2px; }
@@ -332,6 +212,7 @@
 
     #toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(15,18,22,0.78); border: 1px solid rgba(255,255,255,0.16); font-size: 10px; color: #e5e7eb; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 150; white-space: nowrap; }
     #look-zone { position: fixed; inset: 0; z-index: 25; }
+    body.hud-editing #look-zone { pointer-events: none; }
 
     .hud-node { position: fixed; z-index: 40; transform-origin: center center; touch-action: none; }
     .hud-node.editing { outline: 1.5px dashed rgba(255,255,255,0.75); border-radius: 12px; z-index: 60; }
@@ -387,11 +268,10 @@
     .slot5-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); font-size: 9px; }
     .slot5-row.target { border-color: #fff; background: rgba(255,255,255,0.14); }
 
-    #portrait-overlay, #gameover-screen, #error-box { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 140; }
-    #portrait-overlay { background: #090b0f; }
+    #gameover-screen, #error-box { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 140; }
     #gameover-screen { background: rgba(0,0,0,0.82); }
     #error-box { background: rgba(30,20,20,0.95); border: 1px solid rgba(255,255,255,0.3); }
-    #portrait-overlay.show, #gameover-screen.show, #error-box.show { display: flex; }
+    #gameover-screen.show, #error-box.show { display: flex; }
   </style>
 </head>
 <body>
@@ -401,10 +281,21 @@
   <div id="crosshair" class="mode-pistol"><div class="crosshair-ring"></div><div class="crosshair-dot"></div></div>
   <div id="hitmarker"></div>
 
-  <!-- ===== MENU INICIAL DEADREIGN (VÍDEO MP4 100% PROPORCIONAL) ===== -->
+  <!-- ===== MENU INICIAL DEADREIGN ===== -->
   <div id="main-menu">
     <div id="menu-stage">
-      <video id="menu-bg-gif" src="menu.mp4" autoplay loop muted playsinline webkit-playsinline preload="auto" aria-label="DEADREIGN Menu Inicial"></video>
+      <video
+        id="menu-bg-gif"
+        src="menu.mp4"
+        poster="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'%3E%3C/svg%3E"
+        autoplay
+        loop
+        muted
+        playsinline
+        webkit-playsinline
+        preload="auto"
+        aria-label="DEADREIGN Menu Inicial"
+      ></video>
       <button id="hs-continue" class="menu-hotspot" type="button" aria-label="Continuar Jogo"></button>
       <button id="hs-create"   class="menu-hotspot" type="button" aria-label="Criar Jogo"></button>
       <button id="hs-settings" class="menu-hotspot" type="button" aria-label="Configurações"></button>
@@ -413,7 +304,7 @@
     </div>
   </div>
 
-  <!-- ===== TELA DE PARTIDAS / SERVIDORES (partidas-bg.jpg) ===== -->
+  <!-- ===== TELA DE PARTIDAS / SERVIDORES ===== -->
   <div id="dr-screen" aria-hidden="true">
     <div id="dr-stage">
       <button id="dr-btn-voltar" class="dr-hotspot" type="button" title="Voltar" aria-label="Voltar"></button>
@@ -586,7 +477,6 @@
     </div>
   </div>
 
-  <div id="portrait-overlay"><h2 style="font-size:18px;font-weight:900;margin-bottom:8px;">MODO PAISAGEM OBRIGATÓRIO</h2><button id="btn-lock-landscape" type="button" style="padding:9px 18px;border-radius:10px;background:#e5e7eb;color:#090b0f;font-weight:800;font-size:11px;border:none;">TENTAR TELA CHEIA</button></div>
   <div id="gameover-screen"><h2 style="font-size:26px;font-weight:900;margin-bottom:6px;">VOCÊ MORREU</h2><p style="font-size:13px;color:#9ca3af;margin-bottom:18px;">Abates: <strong id="final-kills" style="color:#fff;">0</strong> · Onda: <strong id="final-wave" style="color:#fff;">1</strong></p><button id="btn-restart" type="button" style="padding:10px 22px;border-radius:10px;background:#e5e7eb;color:#090b0f;font-weight:800;font-size:12px;border:none;">TENTAR NOVAMENTE</button></div>
 
   <script>
@@ -637,6 +527,7 @@
 
     function setHudEditMode(on) {
       hudEditMode = on;
+      document.body.classList.toggle('hud-editing', on);
       document.getElementById('hud-editor-bar').classList.toggle('show', on);
       document.getElementById('btn-hud-config').classList.toggle('active', on);
       if (on && !selectedHudId) selectHudNode('shoot');
@@ -679,6 +570,12 @@
     const menuBgVideo = document.getElementById('menu-bg-gif');
     function showFatalError(err) { errorMsg.textContent = (err && (err.stack || err.message)) || String(err); errorBox.classList.add('show'); }
 
+    function lockLandscapeBestEffort() {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    }
+
     function syncMenuVideoPlayback() {
       if (!menuBgVideo || menuBgVideo.tagName !== 'VIDEO') return;
       if (state.started) {
@@ -689,6 +586,7 @@
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
     }
+    menuBgVideo.addEventListener('loadeddata', () => { menuBgVideo.classList.add('ready'); });
 
     let audioCtx = null;
     function ensureAudio() { if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx) audioCtx = new Ctx(); } if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); }
@@ -755,7 +653,7 @@
     const clockPhase = document.getElementById('clock-phase'), clockTime = document.getElementById('clock-time');
     const ammoText = document.getElementById('ammo-text'), durabilitySub = document.getElementById('durability-sub'), inputModeBadge = document.getElementById('input-mode-badge');
     const btnToggleHud = document.getElementById('btn-toggle-hud'), btnFreeLook = document.getElementById('btn-freelook'), btnFireMode = document.getElementById('btn-fire-mode'), btnAim = document.getElementById('btn-aim');
-    const portraitOverlay = document.getElementById('portrait-overlay'), crosshair = document.getElementById('crosshair');
+    const crosshair = document.getElementById('crosshair');
     const hitmarker = document.getElementById('hitmarker'), damageVignette = document.getElementById('damage-vignette'), toastEl = document.getElementById('toast');
     const inspectPrompt = document.getElementById('inspect-prompt'), invModal = document.getElementById('inv-modal'), gameoverScreen = document.getElementById('gameover-screen');
     const hotbarEl = document.getElementById('hotbar');
@@ -783,7 +681,6 @@
       const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex;
     }
 
-    // ===== CONTROLE DE MOUSE COM ZONA MORTA E SEM GIRO AUTOMÁTICO NA BORDA =====
     const MOUSE_DEADZONE = 1.6;
     const MOUSE_MAX_STEP = 90;
 
@@ -933,14 +830,15 @@
       renderHotbar();
     }
 
-    function checkOrientation() { const portrait = window.innerHeight > window.innerWidth; state.isPortrait = portrait; portraitOverlay.classList.toggle('show', portrait); }
-    document.getElementById('btn-lock-landscape').addEventListener('click', async () => { try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (_) {} checkOrientation(); });
+    function checkOrientation() {
+      state.isPortrait = window.innerHeight > window.innerWidth;
+      if (state.isPortrait) lockLandscapeBestEffort();
+    }
     window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 120));
     checkOrientation();
 
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x162030); scene.fog = new THREE.FogExp2(0x162030, 0.024);
     const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 140);
-    // preserveDrawingBuffer: true garante que o print da última visão não saia preto
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1099,6 +997,12 @@
     function startWave(w) { state.wave = w; state.inBreak = false; state.waveToSpawn = 6 + w * 3; showToast(`Onda ${w}`); updateHUD(); }
 
     const raycaster = new THREE.Raycaster();
+    function getCrosshairNDC() {
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      return new THREE.Vector2(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+    }
     function spawnDebris(pos, color = 0x882222, count = 6) {
       const mat = new THREE.MeshStandardMaterial({ color });
       for (let i = 0; i < count; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), mat); m.position.copy(pos); scene.add(m); particles.push({ mesh: m, vel: new THREE.Vector3((Math.random()-0.5)*5, 2+Math.random()*3.5, (Math.random()-0.5)*5), life: 0.7 }); }
@@ -1142,8 +1046,10 @@
       if (def.type === 'cannon' || def.type === 'grenade') { spawnProjectile(def.type, def.damage); return; }
       playShotSound(def.key);
 
+      const baseNDC = getCrosshairNDC();
       for (let p = 0; p < def.pellets; p++) {
-        raycaster.setFromCamera(new THREE.Vector2((Math.random()-0.5)*def.spread, (Math.random()-0.5)*def.spread), camera);
+        const ndc = new THREE.Vector2(baseNDC.x + (Math.random() - 0.5) * def.spread, baseNDC.y + (Math.random() - 0.5) * def.spread);
+        raycaster.setFromCamera(ndc, camera);
         const hits = raycaster.intersectObjects(zombies, true);
         if (hits.length > 0) {
           const part = hits[0].object.userData.part || 'torso';
@@ -1241,7 +1147,6 @@
       btn.addEventListener('click', () => document.getElementById(btn.dataset.closeModal).classList.remove('show'));
     });
 
-    // ===== SISTEMA DE PARTIDAS SALVAS (LOCALSTORAGE + PRINT + PAGINAÇÃO) =====
     let drModoAtual = 'criar';
     let drAbaAtual = 'partidas';
     let drPaginaAtual = 0;
@@ -1296,9 +1201,7 @@
       document.getElementById('dr-screen').classList.add('active');
       drRenderScreen();
     }
-    function drCloseScreen() {
-      document.getElementById('dr-screen').classList.remove('active');
-    }
+    function drCloseScreen() { document.getElementById('dr-screen').classList.remove('active'); }
     function drSwitchTab(tab) {
       drAbaAtual = tab;
       document.getElementById('dr-tab-indicator').style.left = tab === 'partidas' ? '25%' : '51%';
@@ -1441,7 +1344,7 @@
         pitch: -0.06
       };
       const saves = drLoadSaves();
-      saves.unshift(nova); // Nova partida sempre entra no topo
+      saves.unshift(nova);
       drSaveList(saves);
       state.activeSaveId = nova.id;
 
@@ -1452,27 +1355,11 @@
       syncMenuVideoPlayback();
     }
 
-    // Eventos dos 5 botões do menu (menu.mp4)
-    document.getElementById('hs-continue').addEventListener('click', () => {
-      closeAllSubmodals();
-      drOpenScreen('continuar');
-    });
-    document.getElementById('hs-create').addEventListener('click', () => {
-      closeAllSubmodals();
-      drOpenScreen('criar');
-    });
-    document.getElementById('hs-settings').addEventListener('click', () => {
-      closeAllSubmodals();
-      document.getElementById('modal-settings').classList.add('show');
-    });
-    document.getElementById('hs-credits').addEventListener('click', () => {
-      closeAllSubmodals();
-      document.getElementById('modal-credits').classList.add('show');
-    });
-    document.getElementById('hs-exit').addEventListener('click', () => {
-      window.close();
-      showToast('Feche a aba do navegador para sair');
-    });
+    document.getElementById('hs-continue').addEventListener('click', () => { closeAllSubmodals(); drOpenScreen('continuar'); });
+    document.getElementById('hs-create').addEventListener('click', () => { closeAllSubmodals(); drOpenScreen('criar'); });
+    document.getElementById('hs-settings').addEventListener('click', () => { closeAllSubmodals(); document.getElementById('modal-settings').classList.add('show'); });
+    document.getElementById('hs-credits').addEventListener('click', () => { closeAllSubmodals(); document.getElementById('modal-credits').classList.add('show'); });
+    document.getElementById('hs-exit').addEventListener('click', () => { window.close(); showToast('Feche a aba do navegador para sair'); });
 
     document.getElementById('btn-random-seed').addEventListener('click', () => {
       document.getElementById('cfg-name').value = drRandomName();
@@ -1590,7 +1477,7 @@
       const kbmCodes = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyV','KeyR','KeyC','KeyZ','KeyM','KeyT','Space','KeyQ','KeyF','KeyI','Tab','Digit1','Digit2','Digit3','Digit4','Digit5'];
       if (kbmCodes.includes(e.code)) setInputMode('KBM');
       state.keys[e.code] = true;
-      if (!state.started || state.isPortrait) return;
+      if (!state.started) return;
       if (e.code === 'KeyM') { e.preventDefault(); setFreeLook(!freeLookActive); return; }
       if (e.code === 'KeyT') { toggleFireMode(); return; }
       if (e.code === 'Escape') { if (state.invOpen) closeInventory(); else if (freeLookActive) setFreeLook(false); return; }
