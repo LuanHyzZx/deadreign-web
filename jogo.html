@@ -32,7 +32,7 @@
     #hitmarker::before { width: 100%; height: 2px; top: 50%; left: 0; margin-top: -1px; }
     #hitmarker::after { width: 2px; height: 100%; left: 50%; top: 0; margin-left: -1px; }
 
-    /* ===== MENU INICIAL COM GIF 100% PROPORCIONAL ===== */
+    /* ===== MENU INICIAL COM VÍDEO MP4 100% PROPORCIONAL ===== */
     #main-menu {
       position: fixed;
       inset: 0;
@@ -63,15 +63,16 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      background: #090b0f;
       pointer-events: none;
     }
 
-    /* Hotspots mapeados exatamente sobre os 5 botões do canto inferior esquerdo do GIF */
+    /* Hotspots mapeados sobre os 5 botões do canto inferior esquerdo do menu.mp4 */
     .menu-hotspot {
       position: absolute;
-      left: 1.0%;
-      width: 26.8%;
-      height: 3.7%;
+      left: 0.8%;
+      width: 21.0%;
+      height: 4.0%;
       background: transparent;
       border: 1px solid transparent;
       border-radius: 3px;
@@ -85,11 +86,11 @@
       border-color: rgba(255, 255, 255, 0.55);
       box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
     }
-    #hs-continue { top: 71.1%; }
-    #hs-create   { top: 75.3%; }
-    #hs-settings { top: 79.4%; }
-    #hs-credits  { top: 83.6%; }
-    #hs-exit     { top: 87.8%; }
+    #hs-continue { top: 72.5%; }
+    #hs-create   { top: 77.4%; }
+    #hs-settings { top: 82.3%; }
+    #hs-credits  { top: 87.2%; }
+    #hs-exit     { top: 92.1%; }
 
     /* Modais secundários (Criar Jogo, Configurações, Créditos) */
     .menu-submodal {
@@ -218,10 +219,10 @@
   <div id="crosshair" class="mode-pistol"><div class="crosshair-ring"></div><div class="crosshair-dot"></div></div>
   <div id="hitmarker"></div>
 
-  <!-- ===== MENU INICIAL DEADREIGN (GIF 100% PROPORCIONAL) ===== -->
+  <!-- ===== MENU INICIAL DEADREIGN (VÍDEO MP4 100% PROPORCIONAL) ===== -->
   <div id="main-menu">
     <div id="menu-stage">
-      <img id="menu-bg-gif" src="311469.gif" alt="DEADREIGN Menu Inicial" />
+      <video id="menu-bg-gif" src="menu.mp4" autoplay loop muted playsinline webkit-playsinline preload="auto" aria-label="DEADREIGN Menu Inicial"></video>
       <button id="hs-continue" class="menu-hotspot" type="button" aria-label="Continuar Jogo"></button>
       <button id="hs-create"   class="menu-hotspot" type="button" aria-label="Criar Jogo"></button>
       <button id="hs-settings" class="menu-hotspot" type="button" aria-label="Configurações"></button>
@@ -478,7 +479,19 @@
     document.getElementById('ed-reset-all').addEventListener('click', () => { hudLayout = cloneDefaultHud(); saveHudLayout(); applyHudLayout(); });
 
     const canvas = document.getElementById('game-canvas'), errorBox = document.getElementById('error-box'), errorMsg = document.getElementById('error-msg');
+    const menuBgVideo = document.getElementById('menu-bg-gif');
     function showFatalError(err) { errorMsg.textContent = (err && (err.stack || err.message)) || String(err); errorBox.classList.add('show'); }
+
+    function syncMenuVideoPlayback() {
+      if (!menuBgVideo || menuBgVideo.tagName !== 'VIDEO') return;
+      if (state.started) {
+        menuBgVideo.pause();
+      } else {
+        menuBgVideo.muted = true;
+        const p = menuBgVideo.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    }
 
     let audioCtx = null;
     function ensureAudio() { if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx) audioCtx = new Ctx(); } if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); }
@@ -572,19 +585,68 @@
       const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex;
     }
 
-    let freeLookActive = false, lastFreePos = null, edgeTurnX = 0, lastEdgeMoveTime = 0, pointerLockFailed = false;
-    function resetFreeLookMotion() { edgeTurnX = 0; lastFreePos = null; }
+    // ===== CONTROLE DE MOUSE COM ZONA MORTA E SEM GIRO AUTOMÁTICO NA BORDA =====
+    const MOUSE_DEADZONE = 1.6; // ignora micro-tremores ao tirar/colocar o mouse na mesa
+    const MOUSE_MAX_STEP = 90;  // ignora saltos bruscos ao voltar o mouse ou encostar na borda
+
+    let freeLookActive = false, lastFreePos = null, pointerLockFailed = false;
+    let mouseDragLooking = false, lastMouse = { x: 0, y: 0 };
+
+    function resetFreeLookMotion() {
+      lastFreePos = null;
+    }
+    function resetAllInputs() {
+      state.keys = {};
+      state.mouseDownLeft = false;
+      mouseDragLooking = false;
+      resetFreeLookMotion();
+    }
+    function exitPointerLockSafe() {
+      if (document.pointerLockElement === canvas && document.exitPointerLock) {
+        try { document.exitPointerLock(); } catch (_) {}
+      }
+    }
+    function applyMouseDelta(rawDx, rawDy, sens) {
+      let dx = rawDx || 0;
+      let dy = rawDy || 0;
+      if (Math.abs(dx) > MOUSE_MAX_STEP || Math.abs(dy) > MOUSE_MAX_STEP) {
+        return false;
+      }
+      if (Math.abs(dx) < MOUSE_DEADZONE) dx = 0;
+      if (Math.abs(dy) < MOUSE_DEADZONE) dy = 0;
+      if (dx === 0 && dy === 0) return true;
+      state.yaw -= dx * sens;
+      state.pitch = Math.max(-1.05, Math.min(0.85, state.pitch - dy * sens));
+      return true;
+    }
     function setFreeLook(active) {
-      freeLookActive = active; resetFreeLookMotion(); btnFreeLook.classList.toggle('active', freeLookActive);
+      freeLookActive = active;
+      resetFreeLookMotion();
+      btnFreeLook.classList.toggle('active', freeLookActive);
       document.body.classList.toggle('hide-cursor-attempt', freeLookActive && !state.invOpen && !hudEditMode && state.started);
-      if (freeLookActive && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
-        try { const res = canvas.requestPointerLock(); if (res && typeof res.catch === 'function') res.catch(() => { pointerLockFailed = true; }); } catch (_) { pointerLockFailed = true; }
+      if (freeLookActive) {
+        if (!pointerLockFailed && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
+          try {
+            const res = canvas.requestPointerLock();
+            if (res && typeof res.catch === 'function') res.catch(() => { pointerLockFailed = true; });
+          } catch (_) { pointerLockFailed = true; }
+        }
+      } else {
+        exitPointerLockSafe();
       }
       showToast(freeLookActive ? 'Olhar livre: ON' : 'Olhar livre: OFF');
     }
-    document.addEventListener('pointerlockerror', () => { pointerLockFailed = true; mouseDragLooking = false; });
-    window.addEventListener('blur', resetFreeLookMotion);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) resetFreeLookMotion(); });
+    document.addEventListener('pointerlockerror', () => { pointerLockFailed = true; mouseDragLooking = false; resetFreeLookMotion(); });
+    document.addEventListener('pointerlockchange', () => {
+      resetFreeLookMotion();
+      if (document.pointerLockElement !== canvas) mouseDragLooking = false;
+    });
+    document.addEventListener('mouseleave', resetFreeLookMotion);
+    window.addEventListener('blur', resetAllInputs);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) resetAllInputs();
+      else if (!state.started) syncMenuVideoPlayback();
+    });
 
     function setInputMode(mode) {
       state.inputMode = mode;
@@ -966,8 +1028,16 @@
       });
     }
 
-    function openInventory(forceNearby = true) { if (freeLookActive) setFreeLook(false); state.activeSource = forceNearby ? state.nearbySource : null; state.invOpen = true; renderInventory(); invModal.classList.add('show'); }
-    function closeInventory() { state.invOpen = false; invModal.classList.remove('show'); }
+    function openInventory(forceNearby = true) {
+      if (freeLookActive) setFreeLook(false);
+      exitPointerLockSafe();
+      resetAllInputs();
+      state.activeSource = forceNearby ? state.nearbySource : null;
+      state.invOpen = true;
+      renderInventory();
+      invModal.classList.add('show');
+    }
+    function closeInventory() { resetFreeLookMotion(); state.invOpen = false; invModal.classList.remove('show'); }
 
     function closeAllSubmodals() {
       document.querySelectorAll('.menu-submodal').forEach(m => m.classList.remove('show'));
@@ -978,10 +1048,12 @@
 
     function openMenu() {
       if (freeLookActive) setFreeLook(false);
+      exitPointerLockSafe();
+      resetAllInputs();
       state.started = false;
-      state.mouseDownLeft = false;
       closeAllSubmodals();
       document.body.classList.remove('in-game');
+      syncMenuVideoPlayback();
     }
     function startGameFromMenu() {
       state.world.seed = (document.getElementById('cfg-seed').value || 'ZMB-2026').trim();
@@ -992,18 +1064,22 @@
       state.world.daySpeed = parseFloat(document.getElementById('cfg-daycycle').value);
       state.world.inputMode = document.getElementById('cfg-input').value;
       state.hp = state.maxHp; state.stamina = state.maxStamina; state.kills = 0; state.gameOver = false;
+      resetAllInputs();
       player.position.set(0, 0, 4); generateWorldFromConfig(); syncWeaponVisual(); startWave(1);
       state.started = true; state.hasStartedOnce = true;
       closeAllSubmodals();
       document.body.classList.add('in-game');
+      syncMenuVideoPlayback();
     }
 
-    // Eventos dos 5 botões do GIF (DEADREIGN)
+    // Eventos dos 5 botões do menu (menu.mp4)
     document.getElementById('hs-continue').addEventListener('click', () => {
       if (state.hasStartedOnce && !state.gameOver) {
         closeAllSubmodals();
+        resetAllInputs();
         state.started = true;
         document.body.classList.add('in-game');
+        syncMenuVideoPlayback();
       } else {
         startGameFromMenu();
       }
@@ -1026,7 +1102,7 @@
     });
 
     document.getElementById('btn-random-seed').addEventListener('click', () => { document.getElementById('cfg-seed').value = `ZMB-${Math.random().toString(36).toUpperCase().slice(2, 7)}`; });
-    document.getElementById('btn-menu-hud').addEventListener('click', () => { closeAllSubmodals(); document.body.classList.add('in-game'); state.started = true; setHudEditMode(true); });
+    document.getElementById('btn-menu-hud').addEventListener('click', () => { closeAllSubmodals(); document.body.classList.add('in-game'); state.started = true; syncMenuVideoPlayback(); setHudEditMode(true); });
     document.getElementById('btn-start-game').addEventListener('click', startGameFromMenu);
     document.getElementById('btn-menu-open').addEventListener('click', openMenu);
     document.getElementById('btn-fire-mode').addEventListener('click', toggleFireMode);
@@ -1042,7 +1118,11 @@
     document.getElementById('btn-sprint-r').addEventListener('click', e => { if (!hudEditMode) { e.stopPropagation(); toggleSprint(); } });
 
     document.getElementById('btn-shoot').addEventListener('pointerdown', e => { if (!hudEditMode) { e.stopPropagation(); state.mouseDownLeft = true; attack(); } });
-    window.addEventListener('pointerup', () => { state.mouseDownLeft = false; });
+    window.addEventListener('pointerup', e => {
+      if (e.button === 0 || e.buttons === 0) state.mouseDownLeft = false;
+      if (e.buttons === 0) mouseDragLooking = false;
+      resetFreeLookMotion();
+    });
     btnAim.addEventListener('click', e => {
       if (hudEditMode) return; e.stopPropagation();
       const def = getEquippedDef();
@@ -1064,7 +1144,7 @@
     joyBase.addEventListener('touchend', endJoy); joyBase.addEventListener('touchcancel', endJoy);
 
     const lookZone = document.getElementById('look-zone');
-    let lookId = null, lastLook = { x: 0, y: 0 }, mouseDragLooking = false, lastMouse = { x: 0, y: 0 };
+    let lookId = null, lastLook = { x: 0, y: 0 };
     lookZone.addEventListener('touchstart', e => {
       if (hudEditMode) return;
       const t = e.changedTouches[0];
@@ -1081,20 +1161,18 @@
     }, { passive: true });
     lookZone.addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; });
 
-    function updateEdgeTurn(clientX) {
-      const margin = window.innerWidth * 0.10;
-      if (clientX <= margin) { edgeTurnX = -((margin - clientX) / margin); lastEdgeMoveTime = performance.now(); }
-      else if (clientX >= window.innerWidth - margin) { edgeTurnX = (clientX - (window.innerWidth - margin)) / margin; lastEdgeMoveTime = performance.now(); }
-      else { edgeTurnX = 0; }
-    }
-
     window.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('mousedown', e => {
       if (!state.started || hudEditMode || state.gameOver || state.invOpen) return;
       if (e.target.closest('button, .inv-shell, #hud-editor-bar, #hotbar, #joystick-base')) return;
-      setInputMode('KBM'); mouseDragLooking = true; lastMouse = { x: e.clientX, y: e.clientY };
+      setInputMode('KBM');
+      mouseDragLooking = true;
+      lastMouse = { x: e.clientX, y: e.clientY };
       if (!pointerLockFailed && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
-        try { const res = canvas.requestPointerLock(); if (res && typeof res.catch === 'function') res.catch(() => { pointerLockFailed = true; }); } catch (_) { pointerLockFailed = true; }
+        try {
+          const res = canvas.requestPointerLock();
+          if (res && typeof res.catch === 'function') res.catch(() => { pointerLockFailed = true; });
+        } catch (_) { pointerLockFailed = true; }
       }
       if (e.button === 0) { state.mouseDownLeft = true; attack(); }
       if (e.button === 2) {
@@ -1102,25 +1180,34 @@
         if (def && def.canAim) { state.isAiming = true; state.combatTurnTimer = 1.25; updateHUD(); }
       }
     });
-    window.addEventListener('mouseup', e => { if (e.button === 0) state.mouseDownLeft = false; mouseDragLooking = false; if (e.button === 2) { state.isAiming = false; updateHUD(); } });
+    window.addEventListener('mouseup', e => {
+      if (e.button === 0) state.mouseDownLeft = false;
+      if (e.buttons === 0) mouseDragLooking = false;
+      if (e.button === 2) { state.isAiming = false; updateHUD(); }
+      resetFreeLookMotion();
+    });
     window.addEventListener('mousemove', e => {
       if (!state.started || hudEditMode || state.invOpen) return;
       if (document.pointerLockElement === canvas) {
-        edgeTurnX = 0; const s = state.isAiming ? 0.0028 : 0.0036;
-        state.yaw -= (e.movementX || 0) * s; state.pitch = Math.max(-1.05, Math.min(0.85, state.pitch - (e.movementY || 0) * s)); return;
+        const s = state.isAiming ? 0.0028 : 0.0036;
+        applyMouseDelta(e.movementX, e.movementY, s);
+        return;
       }
       if (freeLookActive) {
-        updateEdgeTurn(e.clientX);
         if (!lastFreePos) { lastFreePos = { x: e.clientX, y: e.clientY }; return; }
-        const dx = e.clientX - lastFreePos.x, dy = e.clientY - lastFreePos.y; lastFreePos = { x: e.clientX, y: e.clientY };
+        const dx = e.clientX - lastFreePos.x;
+        const dy = e.clientY - lastFreePos.y;
+        lastFreePos = { x: e.clientX, y: e.clientY };
         const s = state.isAiming ? 0.0032 : 0.0042;
-        state.yaw -= dx * s; state.pitch = Math.max(-1.05, Math.min(0.85, state.pitch - dy * s)); return;
+        applyMouseDelta(dx, dy, s);
+        return;
       }
-      edgeTurnX = 0;
       if (!mouseDragLooking) return;
-      const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y; lastMouse = { x: e.clientX, y: e.clientY };
+      const dx = e.clientX - lastMouse.x;
+      const dy = e.clientY - lastMouse.y;
+      lastMouse = { x: e.clientX, y: e.clientY };
       const s = state.isAiming ? 0.0028 : 0.0036;
-      state.yaw -= dx * s; state.pitch = Math.max(-1.05, Math.min(0.85, state.pitch - dy * s));
+      applyMouseDelta(dx, dy, s);
     });
 
     window.addEventListener('keydown', e => {
@@ -1171,13 +1258,6 @@
         }
 
         if (!state.gameOver && !hudEditMode) {
-          if (freeLookActive && document.pointerLockElement !== canvas) {
-            if (performance.now() - lastEdgeMoveTime > 180) edgeTurnX = 0;
-            if (Math.abs(edgeTurnX) > 0.05) {
-              const curve = Math.sign(edgeTurnX) * Math.pow(Math.abs(edgeTurnX), 1.6);
-              state.yaw -= curve * 2.4 * (state.isAiming ? 0.65 : 1.0) * dt;
-            }
-          }
           if (state.combatTurnTimer > 0) state.combatTurnTimer = Math.max(0, state.combatTurnTimer - dt);
           const def = getEquippedDef();
           if (state.mouseDownLeft && def && def.type === 'gun' && state.fireMode === 'AUTO' && def.modes.includes('AUTO')) attack();
@@ -1263,7 +1343,7 @@
         renderer.render(scene, camera);
       } catch (err) { showFatalError(err); }
     }
-    applyHudLayout(); syncWeaponVisual(); updateHUD(); animate();
+    applyHudLayout(); syncWeaponVisual(); updateHUD(); syncMenuVideoPlayback(); animate();
   </script>
 </body>
 </html>
