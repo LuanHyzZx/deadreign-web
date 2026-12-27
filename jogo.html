@@ -92,6 +92,188 @@
     #hs-credits  { top: 87.2%; }
     #hs-exit     { top: 92.1%; }
 
+    /* ===== TELA DE PARTIDAS (partidas-bg.jpg) ===== */
+    #dr-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 118;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #07090d;
+      overflow: hidden;
+    }
+    #dr-screen.active { display: flex; }
+
+    #dr-stage {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background: #141619 url('partidas-bg.jpg') center/cover no-repeat;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+    }
+
+    .dr-hotspot {
+      position: absolute;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+    }
+    .dr-hotspot:active { background: rgba(255,255,255,0.1); }
+    #dr-btn-voltar     { top: 0; left: 0; width: 15%; height: 9.5%; }
+    #dr-tab-partidas   { top: 18%; left: 24%; width: 26%; height: 9.5%; }
+    #dr-tab-servidores { top: 18%; left: 50%; width: 26%; height: 9.5%; }
+
+    .dr-tab-indicator {
+      position: absolute;
+      top: 26.8%;
+      height: 3px;
+      width: 24%;
+      background: #e5e7eb;
+      box-shadow: 0 0 8px rgba(255,255,255,0.5);
+      transition: left 0.2s ease;
+      pointer-events: none;
+    }
+
+    .dr-frame-body {
+      position: absolute;
+      top: 29.5%;
+      left: 3.5%;
+      right: 3.5%;
+      bottom: 6.5%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 12px 16px;
+      box-sizing: border-box;
+    }
+
+    .dr-main-btn {
+      padding: 15px 40px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #f2f4f7;
+      background: rgba(45, 49, 56, 0.92);
+      border: 2px solid rgba(255,255,255,0.55);
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .dr-main-btn:hover { background: rgba(70, 76, 86, 0.95); }
+    .dr-main-btn:active { transform: scale(0.96); }
+
+    /* Lista de partidas salvas (5 por página, sem rolagem) */
+    .dr-saves-list {
+      width: 100%;
+      height: calc(100% - 42px);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      justify-content: flex-start;
+      overflow: hidden;
+    }
+    .dr-save-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: calc((100% - 28px) / 5);
+      min-height: 46px;
+      padding: 5px 12px;
+      background: rgba(24, 27, 32, 0.88);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 6px;
+      box-sizing: border-box;
+    }
+    .dr-save-thumb {
+      height: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: #0e1116;
+      flex-shrink: 0;
+    }
+    .dr-save-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .dr-save-name {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #f9fafb;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dr-save-meta {
+      font-size: 11px;
+      color: #cbd5e1;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+    .dr-play-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255,255,255,0.65);
+      background: rgba(58, 63, 71, 0.9);
+      color: #fff;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dr-play-btn:active { transform: scale(0.92); }
+    .dr-del-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(120, 28, 28, 0.55);
+      color: #fecaca;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .dr-pagination {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #e5e7eb;
+    }
+    .dr-arrow-btn {
+      width: 40px;
+      height: 30px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #fff;
+      background: rgba(45, 49, 56, 0.92);
+      border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .dr-arrow-btn:disabled { opacity: 0.3; cursor: default; }
+    .dr-empty { color: #e5e7eb; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
+
     /* Modais secundários (Criar Jogo, Configurações, Créditos) */
     .menu-submodal {
       position: fixed;
@@ -122,7 +304,7 @@
     .menu-box { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
     .menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #cbd5e1; }
     .menu-input, .menu-select { background: rgba(8,10,14,0.85); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 6px 8px; color: #f3f4f6; font-size: 11px; font-weight: 700; outline: none; }
-    .menu-input { width: 130px; } .menu-select { min-width: 145px; }
+    .menu-input { width: 150px; } .menu-select { min-width: 145px; }
     .menu-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); }
     .btn-primary { padding: 9px 18px; border-radius: 9px; border: none; background: #e5e7eb; color: #090b0f; font-size: 12px; font-weight: 900; letter-spacing: 0.04em; cursor: pointer; }
     .btn-secondary { padding: 7px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #e5e7eb; font-size: 11px; font-weight: 800; cursor: pointer; }
@@ -148,7 +330,7 @@
     .hud-icon-btn.off { opacity: 0.45; }
     .hud-icon-btn.active { border-color: #fff; background: rgba(255,255,255,0.26); color: #fff; }
 
-    #toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(15,18,22,0.78); border: 1px solid rgba(255,255,255,0.16); font-size: 10px; color: #e5e7eb; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 55; white-space: nowrap; }
+    #toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(15,18,22,0.78); border: 1px solid rgba(255,255,255,0.16); font-size: 10px; color: #e5e7eb; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 150; white-space: nowrap; }
     #look-zone { position: fixed; inset: 0; z-index: 25; }
 
     .hud-node { position: fixed; z-index: 40; transform-origin: center center; touch-action: none; }
@@ -205,7 +387,7 @@
     .slot5-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); font-size: 9px; }
     .slot5-row.target { border-color: #fff; background: rgba(255,255,255,0.14); }
 
-    #portrait-overlay, #gameover-screen, #error-box { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 120; }
+    #portrait-overlay, #gameover-screen, #error-box { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 140; }
     #portrait-overlay { background: #090b0f; }
     #gameover-screen { background: rgba(0,0,0,0.82); }
     #error-box { background: rgba(30,20,20,0.95); border: 1px solid rgba(255,255,255,0.3); }
@@ -231,17 +413,29 @@
     </div>
   </div>
 
+  <!-- ===== TELA DE PARTIDAS / SERVIDORES (partidas-bg.jpg) ===== -->
+  <div id="dr-screen" aria-hidden="true">
+    <div id="dr-stage">
+      <button id="dr-btn-voltar" class="dr-hotspot" type="button" title="Voltar" aria-label="Voltar"></button>
+      <button id="dr-tab-partidas" class="dr-hotspot" type="button" title="Partidas" aria-label="Partidas"></button>
+      <button id="dr-tab-servidores" class="dr-hotspot" type="button" title="Servidores" aria-label="Servidores"></button>
+      <div id="dr-tab-indicator" class="dr-tab-indicator" style="left: 25%;"></div>
+      <div id="dr-frame-body" class="dr-frame-body"></div>
+    </div>
+  </div>
+
   <!-- MODAL: CRIAR JOGO -->
   <div id="modal-create" class="menu-submodal">
     <div class="menu-card">
       <div class="menu-header">
         <div>
-          <div class="menu-title">CRIAR JOGO</div>
+          <div class="menu-title">CRIAR PARTIDA</div>
           <div class="menu-sub">Configure o mundo antes de entrar em DEADREIGN</div>
         </div>
-        <button id="btn-random-seed" class="btn-secondary" type="button">SORTEAR SEED</button>
+        <button id="btn-random-seed" class="btn-secondary" type="button">SORTEAR</button>
       </div>
       <div class="menu-box">
+        <div class="menu-row"><span>Nome da Partida</span><input id="cfg-name" class="menu-input" type="text" value="PARTIDA 01" maxlength="22" /></div>
         <div class="menu-row"><span>Seed do Mundo</span><input id="cfg-seed" class="menu-input" type="text" value="ZMB-2026" maxlength="16" /></div>
         <div class="menu-row"><span>Bioma / Solo</span><select id="cfg-biome" class="menu-select"><option value="asphalt">Asfalto Urbano</option><option value="forest">Floresta Úmida</option><option value="ash">Cinzas / Quarentena</option></select></div>
         <div class="menu-row"><span>Densidade</span><select id="cfg-density" class="menu-select"><option value="low">Baixa</option><option value="normal" selected>Normal</option><option value="high">Alta</option></select></div>
@@ -397,6 +591,9 @@
 
   <script>
     const STORAGE_KEY = 'deadreign_hud_v1';
+    const DR_SAVES_KEY = 'deadreign_saves_v1';
+    const DR_POR_PAGINA = 5;
+
     const DEFAULT_HUD = {
       joystick: { x: 14, y: 14, scale: 1, icon: null },
       sprint_l: { x: 42, y: 112, scale: 1, icon: null },
@@ -526,6 +723,7 @@
 
     const state = {
       started: false, hasStartedOnce: false,
+      activeSaveId: null, daysAlive: 1,
       world: { seed: 'ZMB-2026', biome: 'asphalt', density: 'normal', quality: 'high', daySpeed: 0.02, startTime: 0.52 },
       timeOfDay: 0.52,
       hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, sprintToggle: false, isSprinting: false,
@@ -586,15 +784,13 @@
     }
 
     // ===== CONTROLE DE MOUSE COM ZONA MORTA E SEM GIRO AUTOMÁTICO NA BORDA =====
-    const MOUSE_DEADZONE = 1.6; // ignora micro-tremores ao tirar/colocar o mouse na mesa
-    const MOUSE_MAX_STEP = 90;  // ignora saltos bruscos ao voltar o mouse ou encostar na borda
+    const MOUSE_DEADZONE = 1.6;
+    const MOUSE_MAX_STEP = 90;
 
     let freeLookActive = false, lastFreePos = null, pointerLockFailed = false;
     let mouseDragLooking = false, lastMouse = { x: 0, y: 0 };
 
-    function resetFreeLookMotion() {
-      lastFreePos = null;
-    }
+    function resetFreeLookMotion() { lastFreePos = null; }
     function resetAllInputs() {
       state.keys = {};
       state.mouseDownLeft = false;
@@ -609,9 +805,7 @@
     function applyMouseDelta(rawDx, rawDy, sens) {
       let dx = rawDx || 0;
       let dy = rawDy || 0;
-      if (Math.abs(dx) > MOUSE_MAX_STEP || Math.abs(dy) > MOUSE_MAX_STEP) {
-        return false;
-      }
+      if (Math.abs(dx) > MOUSE_MAX_STEP || Math.abs(dy) > MOUSE_MAX_STEP) return false;
       if (Math.abs(dx) < MOUSE_DEADZONE) dx = 0;
       if (Math.abs(dy) < MOUSE_DEADZONE) dy = 0;
       if (dx === 0 && dy === 0) return true;
@@ -746,7 +940,8 @@
 
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x162030); scene.fog = new THREE.FogExp2(0x162030, 0.024);
     const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 140);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    // preserveDrawingBuffer: true garante que o print da última visão não saia preto
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -1046,16 +1241,175 @@
       btn.addEventListener('click', () => document.getElementById(btn.dataset.closeModal).classList.remove('show'));
     });
 
+    // ===== SISTEMA DE PARTIDAS SALVAS (LOCALSTORAGE + PRINT + PAGINAÇÃO) =====
+    let drModoAtual = 'criar';
+    let drAbaAtual = 'partidas';
+    let drPaginaAtual = 0;
+
+    function drLoadSaves() {
+      try { return JSON.parse(localStorage.getItem(DR_SAVES_KEY) || '[]'); }
+      catch (_) { return []; }
+    }
+    function drSaveList(list) {
+      try { localStorage.setItem(DR_SAVES_KEY, JSON.stringify(list)); } catch (_) {}
+    }
+    function drRandomName() {
+      const p = ['REFÚGIO', 'SETOR', 'ZONA', 'ABREGO', 'PONTO', 'PARTIDA'];
+      return `${p[Math.floor(Math.random() * p.length)]} ${String(Math.floor(Math.random() * 90) + 10)}`;
+    }
+    function drCaptureThumb() {
+      try {
+        renderer.render(scene, camera);
+        return canvas.toDataURL('image/jpeg', 0.45);
+      } catch (_) {
+        return '';
+      }
+    }
+    function drSaveCurrentGame() {
+      if (!state.activeSaveId) return;
+      const saves = drLoadSaves();
+      const idx = saves.findIndex(s => s.id === state.activeSaveId);
+      if (idx === -1) return;
+      const agora = new Date();
+      saves[idx] = {
+        ...saves[idx],
+        dias: Math.max(1, state.daysAlive),
+        horario: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        thumb: drCaptureThumb() || saves[idx].thumb || '',
+        world: { ...state.world },
+        timeOfDay: state.timeOfDay,
+        hp: state.hp,
+        kills: state.kills,
+        wave: state.wave,
+        pos: { x: player.position.x, y: player.position.y, z: player.position.z },
+        yaw: state.yaw,
+        pitch: state.pitch
+      };
+      drSaveList(saves);
+    }
+
+    function drOpenScreen(modo) {
+      drModoAtual = modo;
+      drAbaAtual = 'partidas';
+      drPaginaAtual = 0;
+      document.getElementById('dr-tab-indicator').style.left = '25%';
+      document.getElementById('dr-screen').classList.add('active');
+      drRenderScreen();
+    }
+    function drCloseScreen() {
+      document.getElementById('dr-screen').classList.remove('active');
+    }
+    function drSwitchTab(tab) {
+      drAbaAtual = tab;
+      document.getElementById('dr-tab-indicator').style.left = tab === 'partidas' ? '25%' : '51%';
+      drRenderScreen();
+    }
+    function drDeleteSave(id) {
+      const filtered = drLoadSaves().filter(s => s.id !== id);
+      drSaveList(filtered);
+      drRenderScreen();
+    }
+    function drLoadAndPlay(id) {
+      const save = drLoadSaves().find(s => s.id === id);
+      if (!save) return;
+      state.activeSaveId = save.id;
+      state.world = { ...state.world, ...(save.world || {}) };
+      state.daysAlive = save.dias || 1;
+      state.hp = typeof save.hp === 'number' ? save.hp : state.maxHp;
+      state.stamina = state.maxStamina;
+      state.kills = save.kills || 0;
+      state.wave = save.wave || 1;
+      state.gameOver = false;
+      resetAllInputs();
+      generateWorldFromConfig();
+      state.timeOfDay = typeof save.timeOfDay === 'number' ? save.timeOfDay : state.world.startTime;
+      if (save.pos) player.position.set(save.pos.x, save.pos.y, save.pos.z);
+      else player.position.set(0, 0, 4);
+      state.yaw = save.yaw || 0;
+      state.pitch = save.pitch || -0.06;
+      syncWeaponVisual();
+      startWave(state.wave);
+      state.started = true;
+      state.hasStartedOnce = true;
+      drCloseScreen();
+      closeAllSubmodals();
+      document.body.classList.add('in-game');
+      syncMenuVideoPlayback();
+      showToast(`Carregado: ${save.nome}`);
+    }
+
+    function drRenderScreen() {
+      const body = document.getElementById('dr-frame-body');
+      if (drAbaAtual === 'servidores') {
+        body.innerHTML = `<div class="dr-empty">SERVIDORES PvP — EM BREVE</div>`;
+        return;
+      }
+      if (drModoAtual === 'criar') {
+        body.innerHTML = `<button class="dr-main-btn" type="button" onclick="drOpenCreateModal()">CRIAR PARTIDA</button>`;
+        return;
+      }
+      const saves = drLoadSaves();
+      if (saves.length === 0) {
+        body.innerHTML = `
+          <div class="dr-empty">Nenhuma partida salva ainda.</div>
+          <button class="dr-main-btn" style="margin-top:14px;padding:12px 28px;font-size:15px;" type="button" onclick="drOpenScreen('criar')">CRIAR PARTIDA</button>
+        `;
+        return;
+      }
+      const totalPages = Math.ceil(saves.length / DR_POR_PAGINA);
+      drPaginaAtual = Math.max(0, Math.min(drPaginaAtual, totalPages - 1));
+      const start = drPaginaAtual * DR_POR_PAGINA;
+      const pageItems = saves.slice(start, start + DR_POR_PAGINA);
+
+      const cards = pageItems.map(s => `
+        <div class="dr-save-card">
+          <img class="dr-save-thumb" src="${s.thumb || ''}" alt="" onerror="this.style.visibility='hidden'" />
+          <div class="dr-save-info">
+            <div class="dr-save-name">${s.nome}</div>
+            <div class="dr-save-meta">${s.dias} ${s.dias === 1 ? 'DIA' : 'DIAS'} VIVO • ${s.horario}</div>
+          </div>
+          <button class="dr-del-btn" type="button" title="Apagar" onclick="drDeleteSave('${s.id}')">✕</button>
+          <button class="dr-play-btn" type="button" title="Entrar" onclick="drLoadAndPlay('${s.id}')">▶</button>
+        </div>
+      `).join('');
+
+      body.innerHTML = `
+        <div class="dr-saves-list">${cards}</div>
+        <div class="dr-pagination">
+          <button class="dr-arrow-btn" type="button" onclick="drPaginaAtual--;drRenderScreen();" ${drPaginaAtual === 0 ? 'disabled' : ''}>&lt;</button>
+          <span>${drPaginaAtual + 1} / ${totalPages}</span>
+          <button class="dr-arrow-btn" type="button" onclick="drPaginaAtual++;drRenderScreen();" ${drPaginaAtual >= totalPages - 1 ? 'disabled' : ''}>&gt;</button>
+        </div>
+      `;
+    }
+
+    function drOpenCreateModal() {
+      const nextNum = drLoadSaves().length + 1;
+      document.getElementById('cfg-name').value = `PARTIDA ${String(nextNum).padStart(2, '0')}`;
+      document.getElementById('cfg-seed').value = `ZMB-${Math.random().toString(36).toUpperCase().slice(2, 7)}`;
+      closeAllSubmodals();
+      document.getElementById('modal-create').classList.add('show');
+    }
+
+    document.getElementById('dr-btn-voltar').addEventListener('click', drCloseScreen);
+    document.getElementById('dr-tab-partidas').addEventListener('click', () => drSwitchTab('partidas'));
+    document.getElementById('dr-tab-servidores').addEventListener('click', () => drSwitchTab('servidores'));
+
     function openMenu() {
+      if (state.started && !state.gameOver) drSaveCurrentGame();
       if (freeLookActive) setFreeLook(false);
       exitPointerLockSafe();
       resetAllInputs();
       state.started = false;
       closeAllSubmodals();
+      drCloseScreen();
       document.body.classList.remove('in-game');
       syncMenuVideoPlayback();
     }
+
     function startGameFromMenu() {
+      const nomeRaw = (document.getElementById('cfg-name').value || '').trim();
+      const nome = nomeRaw ? nomeRaw.toUpperCase() : drRandomName();
       state.world.seed = (document.getElementById('cfg-seed').value || 'ZMB-2026').trim();
       state.world.biome = document.getElementById('cfg-biome').value;
       state.world.density = document.getElementById('cfg-density').value;
@@ -1063,10 +1417,36 @@
       state.world.quality = document.getElementById('cfg-quality').value;
       state.world.daySpeed = parseFloat(document.getElementById('cfg-daycycle').value);
       state.world.inputMode = document.getElementById('cfg-input').value;
-      state.hp = state.maxHp; state.stamina = state.maxStamina; state.kills = 0; state.gameOver = false;
+      state.hp = state.maxHp; state.stamina = state.maxStamina; state.kills = 0; state.daysAlive = 1; state.gameOver = false;
       resetAllInputs();
-      player.position.set(0, 0, 4); generateWorldFromConfig(); syncWeaponVisual(); startWave(1);
+      player.position.set(0, 0, 4);
+      generateWorldFromConfig();
+      syncWeaponVisual();
+      startWave(1);
+
+      const agora = new Date();
+      const nova = {
+        id: 'p_' + Date.now(),
+        nome,
+        dias: 1,
+        horario: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        thumb: drCaptureThumb(),
+        world: { ...state.world },
+        timeOfDay: state.timeOfDay,
+        hp: state.hp,
+        kills: 0,
+        wave: 1,
+        pos: { x: 0, y: 0, z: 4 },
+        yaw: 0,
+        pitch: -0.06
+      };
+      const saves = drLoadSaves();
+      saves.unshift(nova); // Nova partida sempre entra no topo
+      drSaveList(saves);
+      state.activeSaveId = nova.id;
+
       state.started = true; state.hasStartedOnce = true;
+      drCloseScreen();
       closeAllSubmodals();
       document.body.classList.add('in-game');
       syncMenuVideoPlayback();
@@ -1074,19 +1454,12 @@
 
     // Eventos dos 5 botões do menu (menu.mp4)
     document.getElementById('hs-continue').addEventListener('click', () => {
-      if (state.hasStartedOnce && !state.gameOver) {
-        closeAllSubmodals();
-        resetAllInputs();
-        state.started = true;
-        document.body.classList.add('in-game');
-        syncMenuVideoPlayback();
-      } else {
-        startGameFromMenu();
-      }
+      closeAllSubmodals();
+      drOpenScreen('continuar');
     });
     document.getElementById('hs-create').addEventListener('click', () => {
       closeAllSubmodals();
-      document.getElementById('modal-create').classList.add('show');
+      drOpenScreen('criar');
     });
     document.getElementById('hs-settings').addEventListener('click', () => {
       closeAllSubmodals();
@@ -1101,7 +1474,10 @@
       showToast('Feche a aba do navegador para sair');
     });
 
-    document.getElementById('btn-random-seed').addEventListener('click', () => { document.getElementById('cfg-seed').value = `ZMB-${Math.random().toString(36).toUpperCase().slice(2, 7)}`; });
+    document.getElementById('btn-random-seed').addEventListener('click', () => {
+      document.getElementById('cfg-name').value = drRandomName();
+      document.getElementById('cfg-seed').value = `ZMB-${Math.random().toString(36).toUpperCase().slice(2, 7)}`;
+    });
     document.getElementById('btn-menu-hud').addEventListener('click', () => { closeAllSubmodals(); document.body.classList.add('in-game'); state.started = true; syncMenuVideoPlayback(); setHudEditMode(true); });
     document.getElementById('btn-start-game').addEventListener('click', startGameFromMenu);
     document.getElementById('btn-menu-open').addEventListener('click', openMenu);
@@ -1234,7 +1610,11 @@
     function shortestAngleDiff(from, to) { let diff = (to - from + Math.PI) % (Math.PI * 2); if (diff < 0) diff += Math.PI * 2; return diff - Math.PI; }
 
     function updateDayNightLighting(dt) {
-      if (state.started && !state.gameOver && !hudEditMode) state.timeOfDay = (state.timeOfDay + dt * state.world.daySpeed) % 1;
+      if (state.started && !state.gameOver && !hudEditMode) {
+        const nextTime = state.timeOfDay + dt * state.world.daySpeed;
+        if (nextTime >= 1) state.daysAlive++;
+        state.timeOfDay = nextTime % 1;
+      }
       const angle = (state.timeOfDay - 0.25) * Math.PI * 2, sunY = Math.sin(angle);
       const daylight = Math.max(0, Math.min(1, sunY * 1.35 + 0.35)), twilight = Math.max(0, 1 - Math.abs(sunY) * 3.2);
       dirLight.position.set(Math.cos(angle) * 34, Math.max(4, sunY * 32 + 12), Math.sin(angle) * 24);
