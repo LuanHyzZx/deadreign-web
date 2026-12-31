@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-PT">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DEADREIGN - Protótipo Web</title>
+  <link rel="icon" href="logo-deadreign.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -32,7 +33,7 @@
     #hitmarker::before { width: 100%; height: 2px; top: 50%; left: 0; margin-top: -1px; }
     #hitmarker::after { width: 2px; height: 100%; left: 50%; top: 0; margin-left: -1px; }
 
-    /* ===== MENU INICIAL 100% ADAPTADO À TELA ===== */
+    /* ===== MENU INICIAL 16:9 SEM CORTE ===== */
     #main-menu {
       position: fixed;
       inset: 0;
@@ -49,17 +50,19 @@
     body:not(.in-game) #toast,
     body:not(.in-game) #look-zone { display: none !important; }
 
-    #menu-stage {
+    #menu-stage, #dr-stage {
       position: relative;
-      width: 100vw;
-      height: 100vh;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      aspect-ratio: 16 / 9;
       overflow: hidden;
       background: #090b0f;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
     }
     #menu-bg-gif {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
       background: #090b0f;
       pointer-events: none;
@@ -71,8 +74,8 @@
     .menu-hotspot {
       position: absolute;
       left: 0.8%;
-      width: 22.0%;
-      height: 4.3%;
+      width: 21.5%;
+      height: 4.2%;
       background: transparent;
       border: 1px solid transparent;
       border-radius: 3px;
@@ -86,13 +89,13 @@
       border-color: rgba(255, 255, 255, 0.55);
       box-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
     }
-    #hs-continue { top: 69.8%; }
-    #hs-create   { top: 74.4%; }
-    #hs-settings { top: 78.9%; }
-    #hs-credits  { top: 83.4%; }
-    #hs-exit     { top: 87.9%; }
+    #hs-continue { top: 72.5%; }
+    #hs-create   { top: 77.4%; }
+    #hs-settings { top: 82.3%; }
+    #hs-credits  { top: 87.2%; }
+    #hs-exit     { top: 92.1%; }
 
-    /* ===== TELA DE PARTIDAS (100% TELA CHEIA) ===== */
+    /* ===== TELA DE PARTIDAS ===== */
     #dr-screen {
       position: fixed;
       inset: 0;
@@ -106,11 +109,7 @@
     #dr-screen.active { display: flex; }
 
     #dr-stage {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      background: #141619 url('partidas-bg.jpg') center/cover no-repeat;
-      overflow: hidden;
+      background: #141619 url('partidas-bg.jpg') center/contain no-repeat;
     }
 
     .dr-hotspot { position: absolute; background: transparent; border: none; cursor: pointer; }
@@ -268,10 +267,11 @@
     .slot5-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); font-size: 9px; }
     .slot5-row.target { border-color: #fff; background: rgba(255,255,255,0.14); }
 
-    #gameover-screen, #error-box { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 140; }
+    #portrait-overlay, #gameover-screen, #error-box { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 140; }
+    #portrait-overlay { background: #090b0f; }
     #gameover-screen { background: rgba(0,0,0,0.82); }
     #error-box { background: rgba(30,20,20,0.95); border: 1px solid rgba(255,255,255,0.3); }
-    #gameover-screen.show, #error-box.show { display: flex; }
+    #portrait-overlay.show, #gameover-screen.show, #error-box.show { display: flex; }
   </style>
 </head>
 <body>
@@ -328,7 +328,7 @@
       <div class="menu-box">
         <div class="menu-row"><span>Nome da Partida</span><input id="cfg-name" class="menu-input" type="text" value="PARTIDA 01" maxlength="22" /></div>
         <div class="menu-row"><span>Seed do Mundo</span><input id="cfg-seed" class="menu-input" type="text" value="ZMB-2026" maxlength="16" /></div>
-        <div class="menu-row"><span>Bioma / Solo</span><select id="cfg-biome" class="menu-select"><option value="asphalt">Asfalto Urbano</option><option value="forest">Floresta Úmida</option><option value="ash">Cinzas / Quarentena</option></select></div>
+        <div class="menu-row"><span>Bioma / Solo</span><select id="cfg-biome" class="menu-select"><option value="asphalt">Asfalto Urbano</option><option value="forest">Floresta Húmida</option><option value="ash">Cinzas / Quarentena</option></select></div>
         <div class="menu-row"><span>Densidade</span><select id="cfg-density" class="menu-select"><option value="low">Baixa</option><option value="normal" selected>Normal</option><option value="high">Alta</option></select></div>
         <div class="menu-row"><span>Hora Inicial</span><select id="cfg-time" class="menu-select"><option value="0.28">Amanhecer</option><option value="0.52" selected>Dia</option><option value="0.76">Entardecer</option><option value="0.96">Noite</option></select></div>
       </div>
@@ -351,7 +351,7 @@
       <div class="menu-box">
         <div class="menu-row"><span>Qualidade Gráfica</span><select id="cfg-quality" class="menu-select"><option value="low">Baixa</option><option value="medium">Média</option><option value="high" selected>Alta</option></select></div>
         <div class="menu-row"><span>Velocidade Dia/Noite</span><select id="cfg-daycycle" class="menu-select"><option value="0.008">Lento</option><option value="0.02" selected>Normal</option><option value="0.05">Rápido</option></select></div>
-        <div class="menu-row"><span>Modo Inicial</span><select id="cfg-input" class="menu-select"><option value="KBM" selected>Teclado / Mouse</option><option value="TOUCH">Toque / Analógico</option></select></div>
+        <div class="menu-row"><span>Modo Inicial</span><select id="cfg-input" class="menu-select"><option value="KBM" selected>Teclado / Rato</option><option value="TOUCH">Toque / Analógico</option></select></div>
         <div class="menu-sub"><strong>1-5</strong>: 5 Slots · <strong>T</strong>: Semi/Auto · <strong>M</strong>: Olhar Livre · <strong>I</strong>: Mochila</div>
       </div>
       <div class="menu-actions">
@@ -432,7 +432,7 @@
   <button id="btn-jump" class="hud-node hud-action-btn tac-btn btn-sm" data-hud-id="jump" type="button" aria-label="Pular">▲</button>
   <button id="btn-crouch" class="hud-node hud-action-btn tac-btn btn-sm" data-hud-id="crouch" type="button" aria-label="Agachar">▼</button>
   <button id="btn-prone" class="hud-node hud-action-btn tac-btn btn-sm" data-hud-id="prone" type="button" aria-label="Deitar">—</button>
-  <button id="btn-cam" class="hud-node hud-action-btn tac-btn btn-sm" data-hud-id="cam" type="button" aria-label="Câmera">3P</button>
+  <button id="btn-cam" class="hud-node hud-action-btn tac-btn btn-sm" data-hud-id="cam" type="button" aria-label="Câmara">3P</button>
   <button id="btn-reload" class="hud-node hud-action-btn tac-btn btn-md" data-hud-id="reload" type="button" aria-label="Recarregar">REC</button>
   <button id="btn-shoot" class="hud-node hud-action-btn tac-btn btn-shoot" data-hud-id="shoot" type="button" aria-label="Atirar">ATK</button>
 
@@ -477,7 +477,12 @@
     </div>
   </div>
 
-  <div id="gameover-screen"><h2 style="font-size:26px;font-weight:900;margin-bottom:6px;">VOCÊ MORREU</h2><p style="font-size:13px;color:#9ca3af;margin-bottom:18px;">Abates: <strong id="final-kills" style="color:#fff;">0</strong> · Onda: <strong id="final-wave" style="color:#fff;">1</strong></p><button id="btn-restart" type="button" style="padding:10px 22px;border-radius:10px;background:#e5e7eb;color:#090b0f;font-weight:800;font-size:12px;border:none;">TENTAR NOVAMENTE</button></div>
+  <div id="portrait-overlay">
+    <h2 style="font-size:18px;font-weight:900;margin-bottom:8px;">MODO PAISAGEM OBRIGATÓRIO</h2>
+    <p style="font-size:12px;color:#9ca3af;margin-bottom:14px;">Rode o telemóvel para a horizontal ou configure <code>sensorLandscape</code> no APK.</p>
+    <button id="btn-lock-landscape" type="button" style="padding:9px 18px;border-radius:10px;background:#e5e7eb;color:#090b0f;font-weight:800;font-size:11px;border:none;">TENTAR ECRÃ INTEIRO</button>
+  </div>
+  <div id="gameover-screen"><h2 style="font-size:26px;font-weight:900;margin-bottom:6px;">MORRESTE</h2><p style="font-size:13px;color:#9ca3af;margin-bottom:18px;">Abates: <strong id="final-kills" style="color:#fff;">0</strong> · Onda: <strong id="final-wave" style="color:#fff;">1</strong></p><button id="btn-restart" type="button" style="padding:10px 22px;border-radius:10px;background:#e5e7eb;color:#090b0f;font-weight:800;font-size:12px;border:none;">TENTAR NOVAMENTE</button></div>
 
   <script>
     const STORAGE_KEY = 'deadreign_hud_v1';
@@ -510,15 +515,19 @@
     function saveHudLayout() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(hudLayout)); } catch (_) {} }
 
     function applyHudLayout() {
+      const maxX = Math.max(8, window.innerWidth - 76);
+      const maxY = Math.max(8, window.innerHeight - 76);
       document.querySelectorAll('.hud-node').forEach(node => {
         const id = node.dataset.hudId, cfg = hudLayout[id] || DEFAULT_HUD[id];
         if (!cfg) return;
         if (!defaultIcons[id] && node.tagName === 'BUTTON') defaultIcons[id] = node.innerHTML;
         if (cfg.icon && node.tagName === 'BUTTON') node.innerHTML = `<img src="${cfg.icon}" alt="${id}" />`;
         else if (!cfg.icon && defaultIcons[id] && node.tagName === 'BUTTON') node.innerHTML = defaultIcons[id];
+        const clampedX = Math.max(4, Math.min(maxX, cfg.x));
+        const clampedY = Math.max(4, Math.min(maxY, cfg.y));
         node.style.left = ''; node.style.right = ''; node.style.bottom = ''; node.style.top = '';
-        if (RIGHT_ANCHORED.has(id)) { node.style.right = `${cfg.x}px`; node.style.bottom = `${cfg.y}px`; }
-        else { node.style.left = `${cfg.x}px`; node.style.bottom = `${cfg.y}px`; }
+        if (RIGHT_ANCHORED.has(id)) { node.style.right = `${clampedX}px`; node.style.bottom = `${clampedY}px`; }
+        else { node.style.left = `${clampedX}px`; node.style.bottom = `${clampedY}px`; }
         node.style.transform = `scale(${cfg.scale || 1})`;
         node.classList.toggle('editing', hudEditMode);
         node.classList.toggle('selected', hudEditMode && selectedHudId === id);
@@ -568,6 +577,7 @@
 
     const canvas = document.getElementById('game-canvas'), errorBox = document.getElementById('error-box'), errorMsg = document.getElementById('error-msg');
     const menuBgVideo = document.getElementById('menu-bg-gif');
+    const portraitOverlay = document.getElementById('portrait-overlay');
     function showFatalError(err) { errorMsg.textContent = (err && (err.stack || err.message)) || String(err); errorBox.classList.add('show'); }
 
     function lockLandscapeBestEffort() {
@@ -575,6 +585,18 @@
         screen.orientation.lock('landscape').catch(() => {});
       }
     }
+    function forceLandscapeOnGesture() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {});
+      }
+      lockLandscapeBestEffort();
+    }
+    document.addEventListener('pointerdown', forceLandscapeOnGesture, { once: true });
+    document.getElementById('btn-lock-landscape').addEventListener('click', async () => {
+      forceLandscapeOnGesture();
+      checkOrientation();
+    });
 
     function syncMenuVideoPlayback() {
       if (!menuBgVideo || menuBgVideo.tagName !== 'VIDEO') return;
@@ -616,7 +638,7 @@
       knife:    { key: 'knife',    tag: 'FAC', name: 'FACA',     type: 'melee',   canAim: false, reticle: 'mode-none',    damage: 2.4, range: 2.2, cooldown: 0.28, modes: ['SEMI'], color: 0x9ca3af, weight: 0.4 },
       machete:  { key: 'machete',  tag: 'FÃO', name: 'FACÃO',    type: 'melee',   canAim: false, reticle: 'mode-none',    damage: 4.5, range: 2.8, cooldown: 0.44, modes: ['SEMI'], color: 0x6b7280, weight: 0.9 },
       bat:      { key: 'bat',      tag: 'BST', name: 'BASTÃO',   type: 'melee',   canAim: false, reticle: 'mode-none',    damage: 3.5, range: 2.6, cooldown: 0.38, modes: ['SEMI'], color: 0x7c5d3b, weight: 1.1 },
-      bandage:  { key: 'bandage',  tag: 'CUR', name: 'ATADURA',  type: 'heal',    canAim: false, reticle: 'mode-none',    amount: 35, weight: 0.4 }
+      bandage:  { key: 'bandage',  tag: 'CUR', name: 'LIGADURA', type: 'heal',    canAim: false, reticle: 'mode-none',    amount: 35, weight: 0.4 }
     };
 
     const state = {
@@ -683,6 +705,7 @@
 
     const MOUSE_DEADZONE = 1.6;
     const MOUSE_MAX_STEP = 90;
+    const EDGE_MARGIN = 14;
 
     let freeLookActive = false, lastFreePos = null, pointerLockFailed = false;
     let mouseDragLooking = false, lastMouse = { x: 0, y: 0 };
@@ -710,21 +733,38 @@
       state.pitch = Math.max(-1.05, Math.min(0.85, state.pitch - dy * sens));
       return true;
     }
+    function tryRequestPointerLock() {
+      if (!canvas.requestPointerLock || pointerLockFailed) return;
+      try {
+        const res = canvas.requestPointerLock();
+        if (res && typeof res.catch === 'function') {
+          res.catch(() => {
+            pointerLockFailed = true;
+            if (state.started && !state.invOpen && !hudEditMode) {
+              freeLookActive = true;
+              btnFreeLook.classList.add('active');
+            }
+          });
+        }
+      } catch (_) { pointerLockFailed = true; }
+    }
+    function handleFreeLookMove(clientX, clientY, sens) {
+      if (!lastFreePos) { lastFreePos = { x: clientX, y: clientY }; return; }
+      const nearEdgeX = clientX <= EDGE_MARGIN || clientX >= window.innerWidth - EDGE_MARGIN;
+      const nearEdgeY = clientY <= EDGE_MARGIN || clientY >= window.innerHeight - EDGE_MARGIN;
+      const dx = clientX - lastFreePos.x;
+      const dy = clientY - lastFreePos.y;
+      lastFreePos = { x: clientX, y: clientY };
+      applyMouseDelta(dx, dy, sens);
+      if (nearEdgeX || nearEdgeY) lastFreePos = null;
+    }
     function setFreeLook(active) {
       freeLookActive = active;
       resetFreeLookMotion();
       btnFreeLook.classList.toggle('active', freeLookActive);
       document.body.classList.toggle('hide-cursor-attempt', freeLookActive && !state.invOpen && !hudEditMode && state.started);
-      if (freeLookActive) {
-        if (!pointerLockFailed && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
-          try {
-            const res = canvas.requestPointerLock();
-            if (res && typeof res.catch === 'function') res.catch(() => { pointerLockFailed = true; });
-          } catch (_) { pointerLockFailed = true; }
-        }
-      } else {
-        exitPointerLockSafe();
-      }
+      if (freeLookActive) tryRequestPointerLock();
+      else exitPointerLockSafe();
       showToast(freeLookActive ? 'Olhar livre: ON' : 'Olhar livre: OFF');
     }
     document.addEventListener('pointerlockerror', () => { pointerLockFailed = true; mouseDragLooking = false; resetFreeLookMotion(); });
@@ -831,8 +871,10 @@
     }
 
     function checkOrientation() {
-      state.isPortrait = window.innerHeight > window.innerWidth;
-      if (state.isPortrait) lockLandscapeBestEffort();
+      const portrait = window.innerHeight > window.innerWidth;
+      state.isPortrait = portrait;
+      portraitOverlay.classList.toggle('show', portrait);
+      if (portrait) lockLandscapeBestEffort();
     }
     window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 120));
     checkOrientation();
@@ -854,7 +896,7 @@
       renderer.shadowMap.enabled = q !== 'low'; dirLight.castShadow = q !== 'low';
       dirLight.shadow.mapSize.set(q === 'high' ? 2048 : 1024, q === 'high' ? 2048 : 1024);
     }
-    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); applyQualitySettings(); checkOrientation(); });
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); applyQualitySettings(); applyHudLayout(); checkOrientation(); });
 
     const woodTex = createWoodTexture();
     const groundMat = new THREE.MeshStandardMaterial({ map: createGroundTexture('asphalt'), roughness: 0.85, metalness: 0.08 });
@@ -966,7 +1008,7 @@
       const d = z.userData; d.alerted = true;
       if (part === 'head') { spawnDebris(z.position.clone().add(new THREE.Vector3(0, 1.7, 0)), 0x991b1b, 8); killZombie(z); return; }
       if (part === 'arm' && !d.armDisabled) { d.armDisabled = true; d.parts.armL.visible = false; d.parts.armR.visible = false; showToast('Braço cortado: sem agarrão!'); }
-      if (part === 'leg' && !d.legDisabled) { d.legDisabled = true; d.parts.legL.visible = false; d.parts.legR.visible = false; d.parts.body.position.y = 0.35; d.parts.head.position.y = 0.65; d.speed *= 0.35; showToast('Perna arrancada: rastejando!'); }
+      if (part === 'leg' && !d.legDisabled) { d.legDisabled = true; d.parts.legL.visible = false; d.parts.legR.visible = false; d.parts.body.position.y = 0.35; d.parts.head.position.y = 0.65; d.speed *= 0.35; showToast('Perna arrancada: a rastejar!'); }
       d.hp -= dmg; spawnDebris(z.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0x7f1d1d, 5);
       if (d.hp <= 0) killZombie(z);
     }
@@ -1011,7 +1053,7 @@
     function attack() {
       if (!state.started || hudEditMode || state.gameOver || state.isReloading || state.fireCooldown > 0) return;
       const def = getEquippedDef();
-      if (!def) { showToast('Slot vazio — abra a mochila'); return; }
+      if (!def) { showToast('Slot vazio — abre a mochila'); return; }
 
       if (def.type === 'heal') {
         state.fireCooldown = 0.6;
@@ -1040,7 +1082,7 @@
       }
 
       const st = state.ammoState[def.key];
-      if (!st || st.ammo <= 0) { showToast('Sem munição (R)'); return; }
+      if (!st || st.ammo <= 0) { showToast('Sem munições (R)'); return; }
       st.ammo--; updateHUD();
 
       if (def.type === 'cannon' || def.type === 'grenade') { spawnProjectile(def.type, def.damage); return; }
@@ -1100,7 +1142,7 @@
         src.items.forEach((key, i) => {
           const def = ITEMS[key]; if (!def) return;
           const c = document.createElement('div'); c.className = 'slot-card'; c.innerHTML = `<div class="slot-title">${def.name}</div><div class="slot-meta">${def.weight}kg</div>`;
-          const b = document.createElement('button'); b.className = 'slot-btn'; b.textContent = 'PEGAR'; b.onclick = () => { state.backpack.push(key); src.items.splice(i, 1); renderInventory(); };
+          const b = document.createElement('button'); b.className = 'slot-btn'; b.textContent = 'APANHAR'; b.onclick = () => { state.backpack.push(key); src.items.splice(i, 1); renderInventory(); };
           c.appendChild(b); g.appendChild(c);
         }); proxContent.appendChild(g);
       }
@@ -1159,7 +1201,7 @@
       try { localStorage.setItem(DR_SAVES_KEY, JSON.stringify(list)); } catch (_) {}
     }
     function drRandomName() {
-      const p = ['REFÚGIO', 'SETOR', 'ZONA', 'ABREGO', 'PONTO', 'PARTIDA'];
+      const p = ['REFÚGIO', 'SETOR', 'ZONA', 'ABRIGO', 'PONTO', 'PARTIDA'];
       return `${p[Math.floor(Math.random() * p.length)]} ${String(Math.floor(Math.random() * 90) + 10)}`;
     }
     function drCaptureThumb() {
@@ -1179,7 +1221,7 @@
       saves[idx] = {
         ...saves[idx],
         dias: Math.max(1, state.daysAlive),
-        horario: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        horario: agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
         thumb: drCaptureThumb() || saves[idx].thumb || '',
         world: { ...state.world },
         timeOfDay: state.timeOfDay,
@@ -1254,7 +1296,7 @@
       const saves = drLoadSaves();
       if (saves.length === 0) {
         body.innerHTML = `
-          <div class="dr-empty">Nenhuma partida salva ainda.</div>
+          <div class="dr-empty">Nenhuma partida guardada ainda.</div>
           <button class="dr-main-btn" style="margin-top:14px;padding:12px 28px;font-size:15px;" type="button" onclick="drOpenScreen('criar')">CRIAR PARTIDA</button>
         `;
         return;
@@ -1332,7 +1374,7 @@
         id: 'p_' + Date.now(),
         nome,
         dias: 1,
-        horario: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        horario: agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
         thumb: drCaptureThumb(),
         world: { ...state.world },
         timeOfDay: state.timeOfDay,
@@ -1359,7 +1401,7 @@
     document.getElementById('hs-create').addEventListener('click', () => { closeAllSubmodals(); drOpenScreen('criar'); });
     document.getElementById('hs-settings').addEventListener('click', () => { closeAllSubmodals(); document.getElementById('modal-settings').classList.add('show'); });
     document.getElementById('hs-credits').addEventListener('click', () => { closeAllSubmodals(); document.getElementById('modal-credits').classList.add('show'); });
-    document.getElementById('hs-exit').addEventListener('click', () => { window.close(); showToast('Feche a aba do navegador para sair'); });
+    document.getElementById('hs-exit').addEventListener('click', () => { window.close(); showToast('Fecha o separador do navegador para sair'); });
 
     document.getElementById('btn-random-seed').addEventListener('click', () => {
       document.getElementById('cfg-name').value = drRandomName();
@@ -1389,7 +1431,7 @@
     btnAim.addEventListener('click', e => {
       if (hudEditMode) return; e.stopPropagation();
       const def = getEquippedDef();
-      if (!def || !def.canAim) { showToast('Apenas armas possuem mira'); return; }
+      if (!def || !def.canAim) { showToast('Apenas armas têm mira'); return; }
       state.isAiming = !state.isAiming; state.combatTurnTimer = 1.25; updateHUD();
     });
     document.getElementById('btn-jump').addEventListener('click', () => { if (!hudEditMode && state.grounded) { state.stance = 'stand'; state.velY = 6.2; state.grounded = false; } });
@@ -1431,13 +1473,15 @@
       setInputMode('KBM');
       mouseDragLooking = true;
       lastMouse = { x: e.clientX, y: e.clientY };
-      if (!pointerLockFailed && canvas.requestPointerLock && document.pointerLockElement !== canvas) {
-        try {
-          const res = canvas.requestPointerLock();
-          if (res && typeof res.catch === 'function') res.catch(() => { pointerLockFailed = true; });
-        } catch (_) { pointerLockFailed = true; }
+      if (e.button === 0) {
+        state.mouseDownLeft = true;
+        if (document.pointerLockElement !== canvas) {
+          freeLookActive = true;
+          btnFreeLook.classList.add('active');
+          tryRequestPointerLock();
+        }
+        attack();
       }
-      if (e.button === 0) { state.mouseDownLeft = true; attack(); }
       if (e.button === 2) {
         const def = getEquippedDef();
         if (def && def.canAim) { state.isAiming = true; state.combatTurnTimer = 1.25; updateHUD(); }
@@ -1451,26 +1495,20 @@
     });
     window.addEventListener('mousemove', e => {
       if (!state.started || hudEditMode || state.invOpen) return;
+      const sens = state.isAiming ? 0.0028 : 0.0036;
       if (document.pointerLockElement === canvas) {
-        const s = state.isAiming ? 0.0028 : 0.0036;
-        applyMouseDelta(e.movementX, e.movementY, s);
+        applyMouseDelta(e.movementX, e.movementY, sens);
         return;
       }
-      if (freeLookActive) {
-        if (!lastFreePos) { lastFreePos = { x: e.clientX, y: e.clientY }; return; }
-        const dx = e.clientX - lastFreePos.x;
-        const dy = e.clientY - lastFreePos.y;
-        lastFreePos = { x: e.clientX, y: e.clientY };
-        const s = state.isAiming ? 0.0032 : 0.0042;
-        applyMouseDelta(dx, dy, s);
+      if (freeLookActive || state.inputMode === 'KBM') {
+        handleFreeLookMove(e.clientX, e.clientY, sens * 1.15);
         return;
       }
       if (!mouseDragLooking) return;
       const dx = e.clientX - lastMouse.x;
       const dy = e.clientY - lastMouse.y;
       lastMouse = { x: e.clientX, y: e.clientY };
-      const s = state.isAiming ? 0.0028 : 0.0036;
-      applyMouseDelta(dx, dy, s);
+      applyMouseDelta(dx, dy, sens);
     });
 
     window.addEventListener('keydown', e => {
