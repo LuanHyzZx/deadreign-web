@@ -47,6 +47,22 @@ function criarBoneco(pBody) {
     pBody.children.forEach(c => { if (c.isMesh) c.visible = false; }); pBody.add(root); pronto = true;
   }, undefined, e => console.warn('base.glb não carregou', e));
 
+  // armas low poly: medidas [largura, altura, comprimento, y, z, cor]; a mão fica na origem, a ponta em -Z
+  const M = 0x2b2f36, A = 0x6b4a2f, F = 0xb9c0c8, armas = new THREE.Group(), feitas = {}; pBody.add(armas);
+  const pecas = {
+    pistol: [[.045,.06,.24,.045,-.08,M],[.04,.12,.06,-.03,.01,0x17191d]],
+    rifle: [[.06,.09,.4,.04,-.1,M],[.03,.03,.34,.06,-.46,M],[.05,.16,.08,-.07,-.14,0x17191d],[.055,.1,.22,.01,.2,A]],
+    shotgun: [[.06,.085,.28,.04,-.05,M],[.04,.04,.52,.06,-.44,M],[.065,.06,.18,.015,-.34,A],[.055,.1,.24,0,.2,A]],
+    sniper: [[.055,.085,.42,.04,-.1,0x3d4a36],[.028,.028,.56,.055,-.58,M],[.045,.045,.22,.125,-.08,M],[.055,.11,.26,0,.22,0x3d4a36]],
+    knife: [[.035,.045,.11,0,0,A],[.012,.045,.2,.005,-.15,F]],
+    machete: [[.04,.05,.13,0,0,A],[.014,.08,.46,.015,-.29,F]],
+    bat: [[.035,.035,.22,0,-.04,A],[.065,.065,.48,0,-.38,A]]
+  };
+  for (const k in pecas) {
+    const g = feitas[k] = new THREE.Group(); g.visible = false; armas.add(g);
+    for (const [w,h,l,y,z,cor] of pecas[k]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,l), new THREE.MeshStandardMaterial({ color: cor, roughness: .55, metalness: .25 })); m.position.set(0,y,z); m.castShadow = true; g.add(m); }
+  }
+
   return function update(dt, c) {
     if (!pronto) return;
     const d = c.def, gun = d && d.type === 'gun', longa = d && ['rifle','shotgun','sniper'].includes(d.key), faca = d && d.type === 'melee';
@@ -74,7 +90,7 @@ function criarBoneco(pBody) {
     if (mira && longa) { P.uaR = [.45,-.55,.3]; P.faR = [-.55,.35,.75]; P.uaL = [-.3,-.25,1]; P.faL = [-.55,.1,.85]; }
     if (golpe > .22) { P.uaR = [.4,-.3,-.7]; P.faR = [0,.5,.8]; } else if (golpe > 0) { P.uaR = [-.1,-.15,1]; P.faR = [-.2,0,1]; P.spine = [0,1,.3]; }
     if (agach) { P.spine = [0,1,.22+ar1*.02];
-      if (c.moving) for (const [n,s] of [['L',w],['R',-w]]) { P['th'+n] = [.1,-.55,.8+s*.35]; P['sh'+n] = [.04,-.8,-.6+s*.3]; }
+      if (c.moving) for (const [n,s] of [['L',w],['R',-w]]) { const sobe = Math.max(0, Math.cos(t) * (n==='L'?1:-1)); P['th'+n] = [.1,-.6,.65+s*.55]; P['sh'+n] = [.04,-1+sobe*.6,-.55-sobe*.5]; }
       else { P.thL = [.14,-.12,1]; P.shL = [.02,-1,.04]; P.thR = [.07,-1,.12]; P.shR = [.02,-.1,-1]; } }
     if (!c.grounded) { P.thL = [.1,-.5,.8]; P.shL = [0,-1,-.6]; P.thR = [.08,-1,-.1]; P.shR = [0,-.7,-.8]; }
     if (deitado) {
@@ -92,6 +108,7 @@ function criarBoneco(pBody) {
       const v = P[s.name], x = s.name.endsWith('R') ? -1 : 1, alvo = new THREE.Quaternion();
       if (v) alvo.setFromUnitVectors(s.dir, V(v[0]*x, v[1], v[2]).normalize());
       const local = s.par ? world[s.par].clone().invert().multiply(alvo) : alvo;
+      if (c.moving && !deitado && (s.name === 'hips' || s.name === 'spine')) alvo.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0), w * (s.name === 'hips' ? .09 : -.08)));
       world[s.name] = alvo; s.bone.quaternion.slerp(local, k);
     }
     // chão: usa a posição real de joelhos e tornozelos
@@ -106,13 +123,15 @@ function criarBoneco(pBody) {
     alt += (chao - alt) * Math.min(1, k*1.6); inner.position.y = alt;
     tilt.position.y += ((deitado ? .17 : 0) - tilt.position.y) * k;
     pBody.rotation.x = 0; pBody.position.y = 0;
-    // arma na mão direita
-    const arma = pBody.children.find(o => o.userData.arma);
-    if (arma) {
-      pBody.updateMatrixWorld(true);
-      const mao = pBody.worldToLocal(B.faR.bone.localToWorld(B.faR.b.clone().sub(B.faR.a).multiplyScalar(.85)));
-      arma.position.set(mao.x, mao.y + .34, mao.z + .2); arma.children[0].visible = !!d && (gun || faca); arma.children[0].scale.z = longa ? 1.2 : .5;
-    }
+    // arma presa na mão direita
+    const antiga = pBody.children.find(o => o.userData.arma); if (antiga) antiga.children[0].visible = false;
+    for (const k in feitas) feitas[k].visible = !!d && d.key === k && !c.dead;
+    pBody.updateMatrixWorld(true);
+    const ponto = (n, f) => pBody.worldToLocal(B['fa'+n].bone.localToWorld(B['fa'+n].b.clone().sub(B['fa'+n].a).multiplyScalar(f)));
+    const mao = ponto('R', .88), dir = V(0, mira ? 0 : -.3, -1);
+    if (longa) { dir.copy(ponto('L', .9)).sub(mao); if (mira) dir.set(0,0,-1); }
+    if (faca) { dir.copy(mao).sub(ponto('R', 0)).normalize(); dir.y += golpe ? 0 : .8; }
+    armas.position.copy(mao); armas.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V(0,0,-1), dir.normalize()), k);
   };
 }
   </script>
