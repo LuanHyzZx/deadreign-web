@@ -16,16 +16,17 @@ function criarBoneco(pBody) {
   const V = (x,y,z) => new THREE.Vector3(x,y,z), S = [], B = {};
   const root = new THREE.Group(), tilt = new THREE.Group(); root.rotation.y = Math.PI; root.add(tilt);
   // osso: nome, pai, início, fim, grossura
-  const def = [['hips',null,[0,.02,0],[0,.2,0],.17],['spine','hips',[0,.2,0],[0,.63,0],.18],['head','spine',[0,.66,0],[0,.92,0],.13]];
+  const def = [['hips',null,[0,.02,0],[0,.18,0],.17],['spine','hips',[0,.18,0],[0,.38,0],.17],['chest','spine',[0,.38,0],[0,.6,0],.19],
+    ['neck','chest',[0,.6,0],[0,.7,0],.08],['head','neck',[0,.7,0],[0,.93,0],.14]];
   for (const [n,x] of [['L',1],['R',-1]]) def.push(
-    ['ua'+n,'spine',[.22*x,.52,0],[.40*x,.29,0],.07], ['fa'+n,'ua'+n,[.40*x,.29,0],[.66*x,-.02,0],.065],
-    ['th'+n,'hips',[.11*x,0,0],[.17*x,-.45,0],.1], ['sh'+n,'th'+n,[.17*x,-.45,0],[.2*x,-.93,.02],.07]);
+    ['ua'+n,'chest',[.22*x,.52,0],[.40*x,.29,0],.07], ['fa'+n,'ua'+n,[.40*x,.29,0],[.57*x,.09,0],.062], ['ha'+n,'fa'+n,[.57*x,.09,0],[.68*x,-.05,0],.065],
+    ['th'+n,'hips',[.11*x,0,0],[.17*x,-.45,0],.1], ['sh'+n,'th'+n,[.17*x,-.45,0],[.195*x,-.86,-.02],.07], ['ft'+n,'sh'+n,[.195*x,-.86,-.02],[.2*x,-.93,.12],.065]);
   for (const [name,par,a,b,r] of def) {
     const bone = new THREE.Bone(), o = { name, par, bone, a: V(...a), b: V(...b), r };
     o.dir = o.b.clone().sub(o.a).normalize(); bone.position.copy(o.a); if (par) { bone.position.sub(B[par].a); B[par].bone.add(bone); }
     B[name] = o; S.push(o);
   }
-  let alt = .95, pronto = false, t = 0, golpe = 0, cd = 0, tempo = 0, ant = 'stand', trans = 0, ar = false, pouso = 0, hp = null, dor = 0, morto = 0, model, inner;
+  let alt = .95, mv = 0, rn = 0, coice = 0, pronto = false, t = 0, golpe = 0, cd = 0, tempo = 0, ant = 'stand', trans = 0, ar = false, pouso = 0, hp = null, dor = 0, morto = 0, model, inner;
   new THREE.GLTFLoader().load('base.glb', gltf => {
     let src; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh) src = o; });
     const geo = src.geometry.clone().applyMatrix4(src.matrixWorld), p = geo.attributes.position, n = p.count;
@@ -73,22 +74,31 @@ function criarBoneco(pBody) {
     morto = c.dead ? morto + dt : 0;
     const mira = gun && c.combat, caindo = morto > .35, deitado = caindo || (c.stance === 'prone' && !trans && !c.dead);
     const agach = !deitado && (c.stance === 'crouch' || trans > 0 || morto > 0);
-    if (c.cooldown > cd + .01 && faca) golpe = .45; cd = c.cooldown; golpe = Math.max(0, golpe - dt);
-    if (c.moving) t += dt * (c.sprint ? 11 : 6.5) * (c.back ? -1 : 1);
-    const w = c.moving ? Math.sin(t) : 0, amp = c.sprint ? .9 : .45, P = {}, ar1 = Math.sin(tempo * 1.9);
+    if (c.cooldown > cd + .01) { if (faca) golpe = .45; else if (gun) coice = 1; } coice *= Math.exp(-dt*11); cd = c.cooldown; golpe = Math.max(0, golpe - dt);
+    mv += ((c.moving ? 1 : 0) - mv) * Math.min(1, dt*6); rn += ((c.sprint ? 1 : 0) - rn) * Math.min(1, dt*4);
+    if (mv > .02) t += dt * (6.2 + rn*4.6) * (c.back ? -1 : 1);
+    const w = Math.sin(t) * mv, pe = {}, P = {}, ar1 = Math.sin(tempo * 1.9);
     // direções: x = para fora do corpo, y = cima, z = frente
     const both = (k,v) => { P[k+'L'] = v; P[k+'R'] = v; };
-    P.spine = [w*.05, 1, (c.sprint ? .3 : .03) + ar1*.022]; P.head = [0,1,ar1*-.012]; both('ua',[.16+ar1*.025,-1,0]); both('fa',[.1,-1,.12+ar1*.04]);
-    for (const [n,s] of [['L',w],['R',-w]]) {
-      const a = s*amp, bend = c.moving ? Math.max(0, Math.cos(t*1)*(n==='L'?1:-1))*amp*1.6 : 0;
-      P['th'+n] = [.05,-Math.cos(a),Math.sin(a)]; P['sh'+n] = [.03,-Math.cos(a-bend),Math.sin(a-bend)];
-      if (c.moving && !d) { P['ua'+n] = [.14,-1,-a]; P['fa'+n] = c.sprint ? [.05,-.4,1] : [.05,-1,.3-a]; }
+    const parado = 1 - mv, peso = Math.sin(tempo*.55) * parado, A = .44 + rn*.42;
+    P.spine = [peso*.035 + w*.03, 1, .02 + rn*.2 + mv*.04 + ar1*.012];
+    P.chest = [-peso*.025, 1, .02 + rn*.28 + ar1*.03];
+    P.head = [Math.sin(tempo*.31)*.07*parado, 1, -rn*.1 - ar1*.012];
+    both('ua',[.17+ar1*.025+rn*.08,-1,0]); both('fa',[.08,-1,.14+ar1*.04]);
+    for (const [n,f] of [['L',t],['R',t+Math.PI]]) {
+      const sw = Math.max(0, -Math.sin(f)), a = A*Math.cos(f)*mv + rn*.12;
+      const joelho = (.07 + (1+rn*.9)*sw*sw + .18*Math.pow(Math.max(0,Math.cos(f-.5)),4) + rn*.25)*mv + .03;
+      const folga = peso * (n==='L' ? 1 : -1);
+      P['th'+n] = [.04 + folga*.03, -Math.cos(a), Math.sin(a) + Math.max(0,folga)*.06];
+      P['sh'+n] = [.02, -Math.cos(a-joelho), Math.sin(a-joelho) - Math.max(0,folga)*.05];
+      pe[n] = (.55*Math.max(0,Math.sin(f))*Math.max(0,-Math.cos(f)) - .3*Math.pow(Math.max(0,Math.cos(f)),3) + .5*sw*rn) * mv;
+      if (mv > .05 && !d) { const b = -a*(.75+rn*.5); P['ua'+n] = [.14+rn*.1, -Math.cos(b), Math.sin(b)]; const e = b + .25 + rn*1.25 + Math.max(0,-Math.cos(f-.35))*.3*mv; P['fa'+n] = [.04-rn*.12, -Math.cos(e), Math.sin(e)]; }
     }
     if (d && !longa) { P.uaR = [.1,-1,.12]; P.faR = [0,-.3,1]; }
     if (longa) { P.uaR = [.2,-.9,0]; P.faR = [-.45,-.1,.9]; P.uaL = [-.15,-.65,.75]; P.faL = [-.7,.15,.7]; }
     if (mira && !longa) { both('ua',[-.2,-.08,1]); both('fa',[-.3,.02,1]); }
     if (mira && longa) { P.uaR = [.45,-.55,.3]; P.faR = [-.55,.35,.75]; P.uaL = [-.3,-.25,1]; P.faL = [-.55,.1,.85]; }
-    if (golpe > .22) { P.uaR = [.4,-.3,-.7]; P.faR = [0,.5,.8]; } else if (golpe > 0) { P.uaR = [-.1,-.15,1]; P.faR = [-.2,0,1]; P.spine = [0,1,.3]; }
+    if (golpe > .3) { P.uaR = [.4,-.3,-.7]; P.faR = [0,.5,.8]; } else if (golpe > .14) { P.uaR = [-.1,-.15,1]; P.faR = [-.2,0,1]; P.spine = [0,1,.3]; }
     if (agach) { P.spine = [0,1,.22+ar1*.02];
       if (c.moving) for (const [n,s] of [['L',w],['R',-w]]) { const sobe = Math.max(0, Math.cos(t) * (n==='L'?1:-1)); P['th'+n] = [.1,-.6,.65+s*.55]; P['sh'+n] = [.04,-1+sobe*.6,-.55-sobe*.5]; }
       else { P.thL = [.14,-.12,1]; P.shL = [.02,-1,.04]; P.thR = [.07,-1,.12]; P.shR = [.02,-.1,-1]; } }
@@ -103,24 +113,31 @@ function criarBoneco(pBody) {
     if (c.gather && !deitado) { const g = Math.sin(tempo*9); P.spine = [0,1,.55]; P.uaR = [.15,-.5+g*.35,.8]; P.faR = [-.1,-.4+g*.7,.8]; }
     if (dor) { P.spine = [0,1,-.3]; P.head = [0,1,-.4]; P.uaL = [.5,-.8,.2]; }
     if (caindo) { Object.assign(P, { spine:[0,1,0], head:[.3,1,0], uaL:[.8,-.5,0], uaR:[.7,-.7,0], faL:[.6,-.7,0], faR:[.5,-.9,0], thL:[.2,-1,0], shL:[.1,-1,0], thR:[.05,-1,0], shR:[0,-1,0] }); }
+    if (coice > .02) { P.chest = [P.spine[0], 1, P.spine[2] - coice*.14]; for (const n of ['uaR','faR','faL']) if (P[n]) P[n] = [P[n][0], P[n][1] + coice*.16, P[n][2]]; }
+    if (agach || deitado || dor || golpe || c.gather) P.chest = P.spine; P.neck = P.head;
     const k = 1 - Math.exp(-dt * (golpe ? 18 : 9)), world = {};
     for (const s of S) {
       const v = P[s.name], x = s.name.endsWith('R') ? -1 : 1, alvo = new THREE.Quaternion();
+      const nome = s.name.slice(0,2);
       if (v) alvo.setFromUnitVectors(s.dir, V(v[0]*x, v[1], v[2]).normalize());
+      else if (nome === 'ha') alvo.copy(world[s.par]);
+      else if (nome === 'ft') { const sh = world[s.par], g = 2*Math.acos(Math.min(1, Math.abs(sh.w))); alvo.setFromAxisAngle(V(1,0,0), deitado ? 1.1 : (!c.grounded ? .4 : pe[s.name.slice(2)] || 0)).premultiply(new THREE.Quaternion().slerp(sh, Math.max(0, Math.min(1, (g-.3)/.7)))); }
       const local = s.par ? world[s.par].clone().invert().multiply(alvo) : alvo;
-      if (c.moving && !deitado && (s.name === 'hips' || s.name === 'spine')) alvo.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0), w * (s.name === 'hips' ? .09 : -.08)));
-      world[s.name] = alvo; s.bone.quaternion.slerp(local, k);
+      if (mv > .05 && !deitado && (s.name === 'hips' || s.name === 'spine' || s.name === 'chest')) alvo.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0), w * (s.name === 'hips' ? .11 : -.09)));
+      world[s.name] = alvo;
+      const parte = s.name.slice(0,2), vel = golpe ? 20 : (parte==='th'||parte==='sh'||parte==='ft') ? (mv > .1 ? 20 : 10) : parte==='ua' ? 11 : parte==='fa' ? 9 : parte==='ha' ? 8 : 7;
+      s.bone.quaternion.slerp(local, 1 - Math.exp(-dt*vel));
     }
     // chão: usa a posição real de joelhos e tornozelos
     tilt.rotation.x += ((deitado ? (caindo ? -1 : 1) * Math.PI/2 : 0) - tilt.rotation.x) * k;
     inner.position.set(0,0,0); model.position.set(0,0,0); inner.updateMatrixWorld(true);
     let low = 9; for (const n of ['L','R']) {
       const joelho = inner.worldToLocal(B['sh'+n].bone.getWorldPosition(V(0,0,0)));
-      const pe = inner.worldToLocal(B['sh'+n].bone.localToWorld(B['sh'+n].b.clone().sub(B['sh'+n].a)));
-      low = Math.min(low, joelho.y - .08, pe.y - .025);
+      const pe2 = inner.worldToLocal(B['sh'+n].bone.localToWorld(B['sh'+n].b.clone().sub(B['sh'+n].a)));
+      low = Math.min(low, joelho.y - .08, pe2.y - .09);
     }
-    const chao = deitado ? 0 : (c.grounded ? -low + (c.moving ? Math.abs(Math.cos(t))*(c.sprint ? .06 : .025) : 0) : .95);
-    alt += (chao - alt) * Math.min(1, k*1.6); inner.position.y = alt;
+    const chao = deitado ? 0 : (c.grounded ? -low + mv * Math.abs(Math.sin(t)) * (.012 + rn*.05) : .95);
+    alt += (chao - alt) * Math.min(1, k*1.6); inner.position.y = alt; inner.position.x = (Math.sin(t)*.022*mv + Math.sin(tempo*.55)*.018*(1-mv)) * (deitado ? 0 : 1);
     tilt.position.y += ((deitado ? .17 : 0) - tilt.position.y) * k;
     pBody.rotation.x = 0; pBody.position.y = 0;
     // arma presa na mão direita
@@ -128,8 +145,8 @@ function criarBoneco(pBody) {
     for (const k in feitas) feitas[k].visible = !!d && d.key === k && !c.dead;
     pBody.updateMatrixWorld(true);
     const ponto = (n, f) => pBody.worldToLocal(B['fa'+n].bone.localToWorld(B['fa'+n].b.clone().sub(B['fa'+n].a).multiplyScalar(f)));
-    const mao = ponto('R', .88), dir = V(0, mira ? 0 : -.3, -1);
-    if (longa) { dir.copy(ponto('L', .9)).sub(mao); if (mira) dir.set(0,0,-1); }
+    const mao = ponto('R', 1.25), dir = V(0, mira ? 0 : -.3, -1);
+    if (longa) { dir.copy(ponto('L', 1.25)).sub(mao); if (mira) dir.set(0,0,-1); }
     if (faca) { dir.copy(mao).sub(ponto('R', 0)).normalize(); dir.y += golpe ? 0 : .8; }
     armas.position.copy(mao); armas.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V(0,0,-1), dir.normalize()), k);
   };
