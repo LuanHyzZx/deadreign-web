@@ -25,7 +25,7 @@ function criarBoneco(pBody) {
     o.dir = o.b.clone().sub(o.a).normalize(); bone.position.copy(o.a); if (par) { bone.position.sub(B[par].a); B[par].bone.add(bone); }
     B[name] = o; S.push(o);
   }
-  let pronto = false, t = 0, golpe = 0, cd = 0, model, inner;
+  let alt = .95, pronto = false, t = 0, golpe = 0, cd = 0, tempo = 0, ant = 'stand', trans = 0, ar = false, pouso = 0, hp = null, dor = 0, morto = 0, model, inner;
   new THREE.GLTFLoader().load('base.glb', gltf => {
     let src; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh) src = o; });
     const geo = src.geometry.clone().applyMatrix4(src.matrixWorld), p = geo.attributes.position, n = p.count;
@@ -34,7 +34,7 @@ function criarBoneco(pBody) {
       v.fromBufferAttribute(p,i);
       const c = S.map((s,k) => {
         if ((s.name.endsWith('L') && v.x < 0) || (s.name.endsWith('R') && v.x > 0)) return [k,0];
-        line.set(s.a,s.b).closestPointToPoint(v,true,q); return [k, Math.pow(s.r/(q.distanceTo(v)+.001), 8)];
+        line.set(s.a,s.b).closestPointToPoint(v,true,q); return [k, Math.pow(s.r/(q.distanceTo(v)+.001), 5)];
       }).sort((a,b) => b[1]-a[1]).slice(0,3);
       const sum = c[0][1]+c[1][1]+c[2][1];
       c.forEach((e,j) => { idx[i*4+j] = e[0]; wei[i*4+j] = e[1]/sum; });
@@ -50,13 +50,19 @@ function criarBoneco(pBody) {
   return function update(dt, c) {
     if (!pronto) return;
     const d = c.def, gun = d && d.type === 'gun', longa = d && ['rifle','shotgun','sniper'].includes(d.key), faca = d && d.type === 'melee';
-    const mira = gun && c.combat, deitado = c.stance === 'prone', agach = c.stance === 'crouch';
-    if (c.cooldown > cd + .01 && faca) golpe = .4; cd = c.cooldown; golpe = Math.max(0, golpe - dt);
+    tempo += dt; trans = Math.max(0, trans - dt); pouso = Math.max(0, pouso - dt); dor = Math.max(0, dor - dt);
+    if ((c.stance === 'prone') !== (ant === 'prone')) trans = .5; ant = c.stance;
+    if (ar && c.grounded) pouso = .22; ar = !c.grounded;
+    if (hp !== null && c.hp < hp) dor = .3; if (c.hp !== undefined) hp = c.hp;
+    morto = c.dead ? morto + dt : 0;
+    const mira = gun && c.combat, caindo = morto > .35, deitado = caindo || (c.stance === 'prone' && !trans && !c.dead);
+    const agach = !deitado && (c.stance === 'crouch' || trans > 0 || morto > 0);
+    if (c.cooldown > cd + .01 && faca) golpe = .45; cd = c.cooldown; golpe = Math.max(0, golpe - dt);
     if (c.moving) t += dt * (c.sprint ? 11 : 6.5) * (c.back ? -1 : 1);
-    const w = c.moving ? Math.sin(t) : 0, amp = c.sprint ? .9 : .45, P = {};
+    const w = c.moving ? Math.sin(t) : 0, amp = c.sprint ? .9 : .45, P = {}, ar1 = Math.sin(tempo * 1.9);
     // direções: x = para fora do corpo, y = cima, z = frente
     const both = (k,v) => { P[k+'L'] = v; P[k+'R'] = v; };
-    P.spine = [0,1,c.sprint ? .28 : .02]; P.head = [0,1,0]; both('ua',[.16,-1,0]); both('fa',[.1,-1,.12]);
+    P.spine = [w*.05, 1, (c.sprint ? .3 : .03) + ar1*.022]; P.head = [0,1,ar1*-.012]; both('ua',[.16+ar1*.025,-1,0]); both('fa',[.1,-1,.12+ar1*.04]);
     for (const [n,s] of [['L',w],['R',-w]]) {
       const a = s*amp, bend = c.moving ? Math.max(0, Math.cos(t*1)*(n==='L'?1:-1))*amp*1.6 : 0;
       P['th'+n] = [.05,-Math.cos(a),Math.sin(a)]; P['sh'+n] = [.03,-Math.cos(a-bend),Math.sin(a-bend)];
@@ -67,27 +73,38 @@ function criarBoneco(pBody) {
     if (mira && !longa) { both('ua',[-.2,-.08,1]); both('fa',[-.3,.02,1]); }
     if (mira && longa) { P.uaR = [.45,-.55,.3]; P.faR = [-.55,.35,.75]; P.uaL = [-.3,-.25,1]; P.faL = [-.55,.1,.85]; }
     if (golpe > .22) { P.uaR = [.4,-.3,-.7]; P.faR = [0,.5,.8]; } else if (golpe > 0) { P.uaR = [-.1,-.15,1]; P.faR = [-.2,0,1]; P.spine = [0,1,.3]; }
-    if (agach) { P.spine = [0,1,.45]; for (const n of ['L','R']) { const s = n==='L'?w:-w; P['th'+n] = [.18,-.35,1+s*.3]; P['sh'+n] = [.05,-1,-.6+s*.3]; } }
+    if (agach) { P.spine = [0,1,.22+ar1*.02];
+      if (c.moving) for (const [n,s] of [['L',w],['R',-w]]) { P['th'+n] = [.1,-.55,.8+s*.35]; P['sh'+n] = [.04,-.8,-.6+s*.3]; }
+      else { P.thL = [.14,-.12,1]; P.shL = [.02,-1,.04]; P.thR = [.07,-1,.12]; P.shR = [.02,-.1,-1]; } }
     if (!c.grounded) { P.thL = [.1,-.5,.8]; P.shL = [0,-1,-.6]; P.thR = [.08,-1,-.1]; P.shR = [0,-.7,-.8]; }
     if (deitado) {
       P.spine = [0,1,-.25]; P.head = [0,.5,-1];
       for (const [n,s] of [['L',w],['R',-w]]) { P['th'+n] = [.18+s*.15,-1,0]; P['sh'+n] = [.1,-1,0]; P['ua'+n] = [.5,.6+s*.3,.3]; P['fa'+n] = [-.3,1,.2]; }
       if (d) { P.uaR = [.2,.8,.4]; P.faR = [-.3,1,0]; P.uaL = [-.1,.9,.3]; P.faL = [-.5,.9,0]; }
     }
-    const k = Math.min(1, dt*14), world = {};
+    if (pouso && c.grounded && !agach && !deitado) for (const n of ['L','R']) { P['th'+n] = [.1,-.75,.65]; P['sh'+n] = [.03,-.8,-.6]; P.spine = [0,1,.3]; }
+    if (c.reload) { P.uaL = [-.2,-.75,.55]; P.faL = [-.65,.15+Math.sin(tempo*8)*.45,.7]; P.uaR = [.2,-.85,.2]; P.faR = [-.35,.1,.9]; P.head = [0,1,.3]; }
+    if (c.gather && !deitado) { const g = Math.sin(tempo*9); P.spine = [0,1,.55]; P.uaR = [.15,-.5+g*.35,.8]; P.faR = [-.1,-.4+g*.7,.8]; }
+    if (dor) { P.spine = [0,1,-.3]; P.head = [0,1,-.4]; P.uaL = [.5,-.8,.2]; }
+    if (caindo) { Object.assign(P, { spine:[0,1,0], head:[.3,1,0], uaL:[.8,-.5,0], uaR:[.7,-.7,0], faL:[.6,-.7,0], faR:[.5,-.9,0], thL:[.2,-1,0], shL:[.1,-1,0], thR:[.05,-1,0], shR:[0,-1,0] }); }
+    const k = 1 - Math.exp(-dt * (golpe ? 18 : 9)), world = {};
     for (const s of S) {
       const v = P[s.name], x = s.name.endsWith('R') ? -1 : 1, alvo = new THREE.Quaternion();
       if (v) alvo.setFromUnitVectors(s.dir, V(v[0]*x, v[1], v[2]).normalize());
       const local = s.par ? world[s.par].clone().invert().multiply(alvo) : alvo;
       world[s.name] = alvo; s.bone.quaternion.slerp(local, k);
     }
-    // pés no chão / corpo deitado
-    tilt.rotation.x += ((deitado ? Math.PI/2 : 0) - tilt.rotation.x) * k;
-    const perna = n => { const a = V(0,-.46,0), up = P['th'+n] || [0,-1,0], lo = P['sh'+n] || [0,-1,0]; return .46*V(...up).normalize().y + .48*V(...lo).normalize().y; };
-    const chao = c.grounded ? -Math.min(perna('L'), perna('R')) : .94;
-    inner.position.y += ((deitado ? 0 : chao) - inner.position.y) * k;
-    inner.position.z += ((deitado ? .2 : 0) - inner.position.z) * k;
-    tilt.position.y += ((deitado ? .18 : 0) - tilt.position.y) * k;
+    // chão: usa a posição real de joelhos e tornozelos
+    tilt.rotation.x += ((deitado ? (caindo ? -1 : 1) * Math.PI/2 : 0) - tilt.rotation.x) * k;
+    inner.position.set(0,0,0); model.position.set(0,0,0); inner.updateMatrixWorld(true);
+    let low = 9; for (const n of ['L','R']) {
+      const joelho = inner.worldToLocal(B['sh'+n].bone.getWorldPosition(V(0,0,0)));
+      const pe = inner.worldToLocal(B['sh'+n].bone.localToWorld(B['sh'+n].b.clone().sub(B['sh'+n].a)));
+      low = Math.min(low, joelho.y - .08, pe.y - .025);
+    }
+    const chao = deitado ? 0 : (c.grounded ? -low + (c.moving ? Math.abs(Math.cos(t))*(c.sprint ? .06 : .025) : 0) : .95);
+    alt += (chao - alt) * Math.min(1, k*1.6); inner.position.y = alt;
+    tilt.position.y += ((deitado ? .17 : 0) - tilt.position.y) * k;
     pBody.rotation.x = 0; pBody.position.y = 0;
     // arma na mão direita
     const arma = pBody.children.find(o => o.userData.arma);
@@ -372,6 +389,18 @@ function criarBoneco(pBody) {
     #hs-continue { top:70%; } #hs-create { top:74.15%; } #hs-settings { top:78.3%; } #hs-credits { top:82.5%; } #hs-exit { top:86.65%; }
     #main-menu::before { content:""; position:absolute; inset:-30px; background:url(partidas-bg.jpg) center/cover; filter:blur(18px) brightness(.35); }
     #dr-stage { width:100%; height:100%; aspect-ratio:auto; box-shadow:none; background-size:100% 100%; }
+
+    #node-sprint-l,#btn-sprint-r,#btn-aim,#btn-jump,#btn-crouch,#btn-prone,#btn-cam,#btn-reload,#btn-shoot { font-size:0 !important; display:flex; align-items:center; justify-content:center; border-radius:50%; border:2px solid rgba(255,255,255,.45); background:rgba(10,14,20,.45); }
+    #node-sprint-l::after,#btn-sprint-r::after,#btn-aim::after,#btn-jump::after,#btn-crouch::after,#btn-prone::after,#btn-cam::after,#btn-reload::after,#btn-shoot::after { content:''; width:58%; height:58%; background:#fff; -webkit-mask:var(--i) center/contain no-repeat; mask:var(--i) center/contain no-repeat; }
+    #node-sprint-l { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4a1.5 1.5 0 1 0 .1 0M13 8l-3 5 4 3-1 5M10 13l-4 6M13 8l3 4h4M13 8l-5 1-2 4'/%3E%3C/svg%3E"); }
+    #btn-sprint-r { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4a1.5 1.5 0 1 0 .1 0M13 8l-3 5 4 3-1 5M10 13l-4 6M13 8l3 4h4M13 8l-5 1-2 4'/%3E%3C/svg%3E"); }
+    #btn-aim { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v5M12 16v5M3 12h5M16 12h5M12 12h.1M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0'/%3E%3C/svg%3E"); }
+    #btn-jump { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l6-6 6 6M6 19l6-6 6 6'/%3E%3C/svg%3E"); }
+    #btn-crouch { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4a1.5 1.5 0 1 0 .1 0M11 8l-1 6h6v6M10 14l-4 6H3'/%3E%3C/svg%3E"); }
+    #btn-prone { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12a1.5 1.5 0 1 0 .1 0M8 15h8l5 1M11 15l-2 3M3 20h18'/%3E%3C/svg%3E"); }
+    #btn-cam { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 .1 0'/%3E%3C/svg%3E"); }
+    #btn-reload { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-3-6M17 2v5h-5'/%3E%3C/svg%3E"); }
+    #btn-shoot { --i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21v-9c0-4 3-8 3-8s3 4 3 8v9zM9 17h6'/%3E%3C/svg%3E"); }
   </style>
 </head>
 <body>
@@ -1521,8 +1550,8 @@ function criarBoneco(pBody) {
     inspectPrompt.addEventListener('click', () => { if (!hudEditMode) openInventory(true); });
 
     function toggleSprint() { state.sprintToggle = !state.sprintToggle; if (state.sprintToggle) state.stance = 'stand'; showToast(state.sprintToggle ? 'Correr: ON' : 'Correr: OFF'); updateHUD(); }
-    document.getElementById('node-sprint-l').addEventListener('click', e => { if (!hudEditMode) { e.stopPropagation(); toggleSprint(); } });
-    document.getElementById('btn-sprint-r').addEventListener('click', e => { if (!hudEditMode) { e.stopPropagation(); toggleSprint(); } });
+    document.getElementById('node-sprint-l').addEventListener('pointerdown', e => { if (!hudEditMode) { e.stopPropagation(); toggleSprint(); } });
+    document.getElementById('btn-sprint-r').addEventListener('pointerdown', e => { if (!hudEditMode) { e.stopPropagation(); toggleSprint(); } });
 
     document.getElementById('btn-shoot').addEventListener('pointerdown', e => { if (!hudEditMode) { e.stopPropagation(); state.mouseDownLeft = true; attack(); } });
     window.addEventListener('pointerup', e => {
@@ -1536,11 +1565,11 @@ function criarBoneco(pBody) {
       if (!def || !def.canAim) { showToast('Apenas armas têm mira'); return; }
       state.isAiming = !state.isAiming; state.combatTurnTimer = 1.25; updateHUD();
     });
-    document.getElementById('btn-jump').addEventListener('click', () => { if (!hudEditMode && state.grounded) { state.stance = 'stand'; state.velY = 6.2; state.grounded = false; } });
-    document.getElementById('btn-crouch').addEventListener('click', () => { if (!hudEditMode) { state.stance = state.stance === 'crouch' ? 'stand' : 'crouch'; updateHUD(); } });
-    document.getElementById('btn-prone').addEventListener('click', () => { if (!hudEditMode) { state.stance = state.stance === 'prone' ? 'stand' : 'prone'; updateHUD(); } });
+    document.getElementById('btn-jump').addEventListener('pointerdown', () => { if (!hudEditMode && state.grounded) { state.stance = 'stand'; state.velY = 6.2; state.grounded = false; } });
+    document.getElementById('btn-crouch').addEventListener('pointerdown', () => { if (!hudEditMode) { state.stance = state.stance === 'crouch' ? 'stand' : 'crouch'; updateHUD(); } });
+    document.getElementById('btn-prone').addEventListener('pointerdown', () => { if (!hudEditMode) { state.stance = state.stance === 'prone' ? 'stand' : 'prone'; updateHUD(); } });
     document.getElementById('btn-cam').addEventListener('click', () => { if (!hudEditMode) { state.isFirstPerson = !state.isFirstPerson; pBody.visible = !state.isFirstPerson; updateHUD(); } });
-    document.getElementById('btn-reload').addEventListener('click', () => { if (!hudEditMode) reload(); });
+    document.getElementById('btn-reload').addEventListener('pointerdown', () => { if (!hudEditMode) reload(); });
     btnToggleHud.addEventListener('click', () => { state.actionsVisible = !state.actionsVisible; updateHUD(); });
 
     const joyBase = document.getElementById('joystick-base'), joyKnob = document.getElementById('joystick-knob');
@@ -1639,6 +1668,7 @@ function criarBoneco(pBody) {
     function shortestAngleDiff(from, to) { let diff = (to - from + Math.PI) % (Math.PI * 2); if (diff < 0) diff += Math.PI * 2; return diff - Math.PI; }
 
     function updateDayNightLighting(dt) {
+      if (state.gameOver) boneco(dt, { dead: true, stance: 'stand', grounded: true });
       if (state.started && !state.gameOver && !hudEditMode) {
         const nextTime = state.timeOfDay + dt * state.world.daySpeed;
         if (nextTime >= 1) state.daysAlive++;
@@ -1683,7 +1713,7 @@ function criarBoneco(pBody) {
           if (state.keys['KeyD'] || state.keys['ArrowRight']) ix = 1;
           const mv = new THREE.Vector3().addScaledVector(new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)),-iy).addScaledVector(new THREE.Vector3(Math.cos(state.yaw),0,-Math.sin(state.yaw)),ix);
           const isMoving = mv.lengthSq() > 0.01;
-          if (state.sprintToggle && (!isMoving || state.stamina <= 1)) { state.sprintToggle = false; updateHUD(); }
+          if (state.sprintToggle && state.stamina <= 1) { state.sprintToggle = false; updateHUD(); }
           const isSprinting = state.sprintToggle && isMoving && state.stance === 'stand' && state.stamina > 1;
           state.isSprinting = isSprinting;
           state.stamina = isSprinting ? Math.max(0, state.stamina - 18 * dt) : Math.min(state.maxStamina, state.stamina + 16 * dt);
@@ -1702,13 +1732,14 @@ function criarBoneco(pBody) {
           pBody.rotation.x += ((state.stance === 'prone' ? -Math.PI/2.2 : 0) - pBody.rotation.x) * 0.2;
           pBody.position.y += ((state.stance === 'prone' ? 0.25 : (state.stance === 'crouch' ? -0.35 : 0)) - pBody.position.y) * 0.2;
           player.rotation.y = state.yaw;
-          boneco(dt, { def: getEquippedDef(), moving: isMoving, sprint: isSprinting, stance: state.stance, grounded: state.grounded, cooldown: state.fireCooldown, combat: state.isAiming || state.combatTurnTimer > 0, back: isMoving && isCombatStance && mv.x * -Math.sin(state.bodyYaw) + mv.z * -Math.cos(state.bodyYaw) < -0.3 });
+          boneco(dt, { def: getEquippedDef(), moving: isMoving, sprint: isSprinting, stance: state.stance, grounded: state.grounded, cooldown: state.fireCooldown, combat: state.isAiming || state.combatTurnTimer > 0, hp: state.hp, reload: state.isReloading, gather: !!state.activeSource, back: isMoving && isCombatStance && mv.x * -Math.sin(state.bodyYaw) + mv.z * -Math.cos(state.bodyYaw) < -0.3 });
           rightArmPivot.rotation.x = isCombatStance ? (state.pitch + state.recoil) : 0.12;
 
           const eyeH = state.stance === 'prone' ? 0.45 : (state.stance === 'crouch' ? 1.15 : 1.76);
           const cEuler = new THREE.Euler(state.pitch + state.recoil * 0.6, state.yaw, 0, 'YXZ'), cQuat = new THREE.Quaternion().setFromEuler(cEuler);
           if (state.isFirstPerson) { camera.position.lerp(new THREE.Vector3(0, eyeH, -0.08).applyQuaternion(player.quaternion).add(player.position), 0.32); camera.quaternion.slerp(cQuat, 0.35); }
           else { const pivot = new THREE.Vector3(0.65, eyeH * 0.92, 0).applyQuaternion(player.quaternion).add(player.position); camera.position.lerp(pivot.clone().add(new THREE.Vector3(0,0,3.45).applyQuaternion(cQuat)), 0.2); camera.quaternion.slerp(cQuat, 0.25); }
+          camera.position.y = Math.max(0.3, camera.position.y);
           flashTarget.position.copy(camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(cQuat), 12);
 
           for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -1736,7 +1767,7 @@ function criarBoneco(pBody) {
               } else if (d.attackCooldown <= 0) {
                 const dmg = d.armDisabled ? d.dmg * 0.45 : d.dmg;
                 state.hp -= dmg; state.damageFlash = 0.85; d.attackCooldown = d.armDisabled ? 1.8 : 1.1; updateHUD();
-                if (state.hp <= 0) { state.gameOver = true; document.getElementById('final-kills').textContent = state.kills; document.getElementById('final-wave').textContent = state.wave; gameoverScreen.classList.add('show'); }
+                if (state.hp <= 0) { state.gameOver = true; document.getElementById('final-kills').textContent = state.kills; document.getElementById('final-wave').textContent = state.wave; setTimeout(() => state.gameOver && gameoverScreen.classList.add('show'), 1800); }
               }
             }
             if (d.attackCooldown > 0) d.attackCooldown -= dt;
