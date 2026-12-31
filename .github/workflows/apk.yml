@@ -1,0 +1,87 @@
+name: Criar APK
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Montar o app
+        run: |
+          mkdir -p android/app/src/main/java/com/deadreign/jogo android/app/src/main/res/drawable
+          cp icon-512.png android/app/src/main/res/drawable/icon.png || cp logo-deadreign.jpg android/app/src/main/res/drawable/icon.jpg
+          cd android
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'com.deadreign.jogo'
+            compileSdk 34
+            defaultConfig { applicationId 'com.deadreign.jogo'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="DEADREIGN" android:icon="@drawable/icon" android:appCategory="game" android:isGame="true">
+              <activity android:name=".MainActivity" android:exported="true"
+                android:screenOrientation="sensorLandscape"
+                android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"
+                android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/deadreign/jogo/MainActivity.java <<'EOF'
+          package com.deadreign.jogo;
+          import android.app.Activity;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import android.webkit.*;
+          public class MainActivity extends Activity {
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams p = getWindow().getAttributes();
+                p.layoutInDisplayCutoutMode = 1;
+                getWindow().setAttributes(p);
+              }
+              WebView w = new WebView(this);
+              w.getSettings().setJavaScriptEnabled(true);
+              w.getSettings().setDomStorageEnabled(true);
+              w.getSettings().setMediaPlaybackRequiresUserGesture(false);
+              w.setWebViewClient(new WebViewClient());
+              w.setWebChromeClient(new WebChromeClient());
+              setContentView(w);
+              w.loadUrl("https://luanhyzzx.github.io/deadreign-web/jogo.html");
+            }
+            @Override public void onWindowFocusChanged(boolean f) {
+              super.onWindowFocusChanged(f);
+              if (f) getWindow().getDecorView().setSystemUiVisibility(5894);
+            }
+          }
+          EOF
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../DEADREIGN.apk
+      - name: Publicar para baixar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create apk-${{ github.run_number }} DEADREIGN.apk --title "DEADREIGN APK ${{ github.run_number }}" --notes "Jogo para Android"
