@@ -26,7 +26,7 @@ function criarBoneco(pBody) {
     o.dir = o.b.clone().sub(o.a).normalize(); bone.position.copy(o.a); if (par) { bone.position.sub(B[par].a); B[par].bone.add(bone); }
     B[name] = o; S.push(o);
   }
-  let alt = .95, mv = 0, rn = 0, coice = 0, pronto = false, t = 0, golpe = 0, cd = 0, tempo = 0, ant = 'stand', trans = 0, ar = false, pouso = 0, hp = null, dor = 0, morto = 0, model, inner;
+  let alt = .95, mv = 0, rn = 0, coice = 0, joelhos = [], pronto = false, t = 0, golpe = 0, cd = 0, tempo = 0, ant = 'stand', trans = 0, ar = false, pouso = 0, hp = null, dor = 0, morto = 0, model, inner;
   new THREE.GLTFLoader().load('base.glb', gltf => {
     let src; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh) src = o; });
     const geo = src.geometry.clone().applyMatrix4(src.matrixWorld), p = geo.attributes.position, n = p.count;
@@ -40,10 +40,15 @@ function criarBoneco(pBody) {
       const sum = c[0][1]+c[1][1]+c[2][1];
       c.forEach((e,j) => { idx[i*4+j] = e[0]; wei[i*4+j] = e[1]/sum; });
     }
+    const J = ['L','R'].map((n,j) => { const x = j ? -1 : 1, kb = new THREE.Bone(); kb.position.set(.06*x, -.45, 0); B['th'+n].bone.add(kb);
+      for (let i=0;i<p.count;i++) { v.fromBufferAttribute(p,i); const dy = Math.abs(v.y + .45); if (v.x*x <= 0 || dy > .14) continue;
+        const f = Math.min(1, (1 - dy/.14)*1.5); for (let m=0;m<3;m++) wei[i*4+m] *= 1-f; idx[i*4+3] = S.length+j; wei[i*4+3] = f; }
+      return { kb, sh: B['sh'+n].bone }; });
+    joelhos.push(...J);
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(idx,4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(wei,4));
     src.material.skinning = true;
     model = new THREE.SkinnedMesh(geo, src.material); model.castShadow = true; model.frustumCulled = false;
-    model.add(B.hips.bone); model.updateMatrixWorld(true); model.bind(new THREE.Skeleton(S.map(s => s.bone)));
+    model.add(B.hips.bone); model.updateMatrixWorld(true); model.bind(new THREE.Skeleton(S.map(s => s.bone).concat(J.map(j => j.kb))));
     inner = new THREE.Group(); inner.add(model); tilt.add(inner);
     pBody.children.forEach(c => { if (c.isMesh) c.visible = false; }); pBody.add(root); pronto = true;
   }, undefined, e => console.warn('base.glb não carregou', e));
@@ -80,19 +85,20 @@ function criarBoneco(pBody) {
     const w = Math.sin(t) * mv, pe = {}, P = {}, ar1 = Math.sin(tempo * 1.9);
     // direções: x = para fora do corpo, y = cima, z = frente
     const both = (k,v) => { P[k+'L'] = v; P[k+'R'] = v; };
-    const parado = 1 - mv, peso = Math.sin(tempo*.55) * parado, A = .44 + rn*.42;
+    const parado = 1 - mv, peso = Math.sin(tempo*.55) * parado, A = .44 + rn*.5;
     P.spine = [peso*.035 + w*.03, 1, .02 + rn*.2 + mv*.04 + ar1*.012];
     P.chest = [-peso*.025, 1, .02 + rn*.28 + ar1*.03];
     P.head = [Math.sin(tempo*.31)*.07*parado, 1, -rn*.1 - ar1*.012];
-    both('ua',[.17+ar1*.025+rn*.08,-1,0]); both('fa',[.08,-1,.14+ar1*.04]);
+    both('ua',[.17+ar1*.025+rn*.08,-1,0]); both('fa',[.07,-1,.05+ar1*.03]);
     for (const [n,f] of [['L',t],['R',t+Math.PI]]) {
-      const sw = Math.max(0, -Math.sin(f)), a = A*Math.cos(f)*mv + rn*.12;
-      const joelho = (.07 + (1+rn*.9)*sw*sw + .18*Math.pow(Math.max(0,Math.cos(f-.5)),4) + rn*.25)*mv + .03;
+      const sw = Math.max(0, -Math.sin(f)), a = A*Math.cos(f)*mv + rn*.22;
+      const joelho = (.07 + (1+rn*.9)*sw*sw + rn*sw*.55 + .18*Math.pow(Math.max(0,Math.cos(f-.5)),4) + rn*.25)*mv + .03;
       const folga = peso * (n==='L' ? 1 : -1);
       P['th'+n] = [.04 + folga*.03, -Math.cos(a), Math.sin(a) + Math.max(0,folga)*.06];
       P['sh'+n] = [.02, -Math.cos(a-joelho), Math.sin(a-joelho) - Math.max(0,folga)*.05];
       pe[n] = (.55*Math.max(0,Math.sin(f))*Math.max(0,-Math.cos(f)) - .3*Math.pow(Math.max(0,Math.cos(f)),3) + .5*sw*rn) * mv;
-      if (mv > .05 && !d) { const b = -a*(.75+rn*.5); P['ua'+n] = [.14+rn*.1, -Math.cos(b), Math.sin(b)]; const e = b + .25 + rn*1.25 + Math.max(0,-Math.cos(f-.35))*.3*mv; P['fa'+n] = [.04-rn*.12, -Math.cos(e), Math.sin(e)]; }
+      if (mv > .05 && (n === 'L' ? !longa && !mira : !d)) { const b = -Math.cos(f)*(.42+rn*.55)*mv - rn*.12; P['ua'+n] = [.13+rn*.07, -Math.cos(b), Math.sin(b)];
+        const e = b + .15 + Math.max(0,-Math.cos(f))*.25*mv + rn*1.4; P['fa'+n] = [.05-rn*.12, -Math.cos(e), Math.sin(e)]; }
     }
     if (d && !longa) { P.uaR = [.1,-1,.12]; P.faR = [0,-.3,1]; }
     if (longa) { P.uaR = [.2,-.9,0]; P.faR = [-.45,-.1,.9]; P.uaL = [-.15,-.65,.75]; P.faL = [-.7,.15,.7]; }
@@ -122,12 +128,14 @@ function criarBoneco(pBody) {
       if (v) alvo.setFromUnitVectors(s.dir, V(v[0]*x, v[1], v[2]).normalize());
       else if (nome === 'ha') alvo.copy(world[s.par]);
       else if (nome === 'ft') { const sh = world[s.par], g = 2*Math.acos(Math.min(1, Math.abs(sh.w))); alvo.setFromAxisAngle(V(1,0,0), deitado ? 1.1 : (!c.grounded ? .4 : pe[s.name.slice(2)] || 0)).premultiply(new THREE.Quaternion().slerp(sh, Math.max(0, Math.min(1, (g-.3)/.7)))); }
+      if (nome === 'fa' || nome === 'ha') { const d0 = P['fa' + s.name.slice(2)]; if (d0) alvo.premultiply(new THREE.Quaternion().setFromAxisAngle(V(d0[0]*x, d0[1], d0[2]).normalize(), x * Math.PI/4 * (1 - Math.max(0, V(...d0).normalize().z)))); }
       const local = s.par ? world[s.par].clone().invert().multiply(alvo) : alvo;
       if (mv > .05 && !deitado && (s.name === 'hips' || s.name === 'spine' || s.name === 'chest')) alvo.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0), w * (s.name === 'hips' ? .11 : -.09)));
       world[s.name] = alvo;
       const parte = s.name.slice(0,2), vel = golpe ? 20 : (parte==='th'||parte==='sh'||parte==='ft') ? (mv > .1 ? 20 : 10) : parte==='ua' ? 11 : parte==='fa' ? 9 : parte==='ha' ? 8 : 7;
       s.bone.quaternion.slerp(local, 1 - Math.exp(-dt*vel));
     }
+    for (const j of joelhos) { j.kb.quaternion.identity().slerp(j.sh.quaternion, .5); const c2 = Math.max(.6, Math.abs(j.kb.quaternion.w)); j.kb.scale.set(1 + (1/c2-1)*.5, 1, 1/c2); }
     // chão: usa a posição real de joelhos e tornozelos
     tilt.rotation.x += ((deitado ? (caindo ? -1 : 1) * Math.PI/2 : 0) - tilt.rotation.x) * k;
     inner.position.set(0,0,0); model.position.set(0,0,0); inner.updateMatrixWorld(true);
@@ -1105,7 +1113,7 @@ function criarBoneco(pBody) {
       addWorldStructure(-9, -12, 5.0, 2.5, 0.7, 0x333944, 0, 110);
       addWorldStructure(-3, -4.5, 1.5, 1.1, 0.8, 0x6b5138, 0, 70, { label: 'Armário', large: false }, true);
       addWorldStructure(3.5, -5, 1.8, 1.0, 0.9, 0x564b3e, 0, 80, { label: 'Baú de Carga', large: true }, true);
-      const count = state.world.density === 'low' ? 6 : (state.world.density === 'high' ? 18 : 12);
+      const count = state.world.density === 'low' ? 6 : (state.world.density === 'high' ? 18 : 12) / 3;
       for (let i = 0; i < count; i++) {
         const a = rand() * Math.PI * 2, d = 8 + rand() * 22, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d);
         if (state.world.biome === 'forest' && rand() > 0.35) {
@@ -1116,6 +1124,20 @@ function criarBoneco(pBody) {
           const w = 2 + Math.floor(rand() * 3.5), h = 1.2 + rand() * 1.8, dep = 0.6 + rand() * 1.2, isCrate = rand() > 0.72;
           addWorldStructure(x, z, w, h, dep, isCrate ? 0x624b35 : 0x3a404a, rand() * Math.PI, 85, isCrate ? { label: 'Caixa Militar', large: rand() > 0.5 } : null, isCrate);
         }
+      }
+      grid.visible = false;
+      const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
+      const piso = (x,z,w,d,c,y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,.02,d), mat(c)); m.position.set(x,y,z); m.receiveShadow = true; scene.add(m); props.push(m); };
+      for (const k of [-24, 24]) { piso(k,0,10,120,0x8b8d8f,.005); piso(k,0,7,120,0x2e3033,.02); for (let z=-58; z<60; z+=5) piso(k,z,.18,2.4,0xd9b53a,.04); }
+      for (const k of [-30, 14]) { piso(0,k,120,10,0x8b8d8f,.01); piso(0,k,120,7,0x2e3033,.025); for (let x=-58; x<60; x+=5) piso(x,k,2.4,.18,0xd9b53a,.045); }
+      const paredes = [0xb59a7a,0x8d6f62,0x9aa5a0,0xb8b0a0,0x7b8794], vidro = mat(0x1b2630), porta = mat(0x4a3222), telha = mat(0x6e3b30);
+      for (const x of [-44,-34,-13,13,34,44]) for (const z of [-44,-18,-2,28,42]) {
+        if (Math.abs(x) < 15 && z > -20 && z < 10) continue;
+        const w = 6 + rand()*2, h = 3 + rand()*1.6, d = 5.5 + rand()*2;
+        const casa = addWorldStructure(x, z, w, h, d, paredes[Math.floor(rand()*5)], 0, 1e9);
+        const peca = (g,m,px,py,pz) => { const o = new THREE.Mesh(g,m); o.position.set(px,py,pz); o.castShadow = true; casa.add(o); return o; };
+        const teto = peca(new THREE.ConeGeometry(.75, 1.8, 4), telha, 0, h/2+.9, 0); teto.rotation.y = Math.PI/4; teto.scale.set(w, 1, d);
+        for (const f of [1,-1]) { peca(new THREE.BoxGeometry(1.1,2.1,.08), porta, 0, -h/2+1.05, f*(d/2+.03)); for (const lado of [-1,1]) peca(new THREE.BoxGeometry(1.2,1,.08), vidro, lado*w*.3, -h/2+1.7, f*(d/2+.03)); }
       }
       state.timeOfDay = state.world.startTime; setInputMode(state.world.inputMode || 'KBM'); applyQualitySettings();
     }
@@ -1706,16 +1728,16 @@ function criarBoneco(pBody) {
     function updateDayNightLighting(dt) {
       if (state.gameOver) boneco(dt, { dead: true, stance: 'stand', grounded: true });
       if (state.started && !state.gameOver && !hudEditMode) {
-        const nextTime = state.timeOfDay + dt * state.world.daySpeed;
+        const nextTime = state.timeOfDay + dt / 3600;
         if (nextTime >= 1) state.daysAlive++;
         state.timeOfDay = nextTime % 1;
       }
       const angle = (state.timeOfDay - 0.25) * Math.PI * 2, sunY = Math.sin(angle);
       const daylight = Math.max(0, Math.min(1, sunY * 1.35 + 0.35)), twilight = Math.max(0, 1 - Math.abs(sunY) * 3.2);
       dirLight.position.set(Math.cos(angle) * 34, Math.max(4, sunY * 32 + 12), Math.sin(angle) * 24);
-      dirLight.intensity = 0.16 + daylight * 1.25; hemiLight.intensity = 0.22 + daylight * 0.9;
+      dirLight.intensity = 0.4 + daylight * 1.05; hemiLight.intensity = 0.55 + daylight * 0.6;
       const sky = new THREE.Color(0x070b14).lerp(new THREE.Color(0x52739e), daylight).lerp(new THREE.Color(0x6e4738), twilight * 0.55);
-      scene.background = sky; scene.fog.color.copy(sky); scene.fog.density = 0.018 + (1 - daylight) * 0.022;
+      scene.background = sky; scene.fog.color.copy(sky); scene.fog.density = 0.018 + (1 - daylight) * 0.008;
       const isNight = daylight < 0.35; flashlight.intensity = isNight ? 4.4 : 0.4; lampLight.intensity = isNight ? 3.4 : 0.7;
     }
 
