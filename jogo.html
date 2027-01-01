@@ -27,9 +27,14 @@ function criarBoneco(pBody) {
     const y0 = quadril(g.animations.find(a => a.name === 'idle')).values[1];
     const cortar = (c, a, b) => new THREE.AnimationClip(c.name, (b-a)/30, c.tracks.map(tr => {
       const ip = tr.createInterpolant(), n = tr.getValueSize(), T = [], X = [];
-      const ini = Array.from(ip.evaluate(a/30)), fim = Array.from(ip.evaluate(b/30));
-      for (let f=a; f<=b; f++) { const v = ip.evaluate(f/30), u = (f-a)/(b-a); T.push((f-a)/30);
-        for (let i=0;i<n;i++) X.push(n === 3 && i !== 1 ? v[i] - (fim[i]-ini[i])*u : v[i]); }
+      const ini = Array.from(ip.evaluate(a/30)), fim = Array.from(ip.evaluate(b/30)), L = b-a, K = 10;
+      const quadro = f => { const v = Array.from(ip.evaluate(f/30)), u = (f-a)/L; if (n === 3) for (const i of [0,2]) v[i] -= (fim[i]-ini[i])*u; return v; };
+      for (let f=a; f<=b; f++) { const v = quadro(f); T.push((f-a)/30);
+        if (f > b-K) { let m = (f-(b-K))/K; m = m*m*(3-2*m); const o = quadro(f-L);
+          const sinal = n === 4 && v.reduce((t,x,i) => t + x*o[i], 0) < 0 ? -1 : 1;
+          for (let i=0;i<n;i++) v[i] += (o[i]*sinal - v[i])*m;
+          if (n === 4) { const len = Math.hypot(...v); for (let i=0;i<4;i++) v[i] /= len; } }
+        X.push(...v); }
       return new tr.constructor(tr.name, T, X);
     }));
     const trecho = { walk: [25,67], crouchwalk: [15,39] };
@@ -70,10 +75,11 @@ function criarBoneco(pBody) {
     for (const [w,h,l,y,z,cor] of pecas[k]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,l), new THREE.MeshStandardMaterial({ color: cor, roughness: .55, metalness: .25 })); m.position.set(0,y,z); m.castShadow = true; g.add(m); }
   }
 
-  let peso = 0, pose = {};
+  let peso = 0, pose = {}, folga = 0;
 
   return function update(dt, c) {
     if (!pronto) return;
+    folga = c.moving ? .12 : Math.max(0, folga - dt); if (folga && !c.dead) c.moving = true;
     const d = c.def, gun = d && d.type === 'gun', faca = d && d.type === 'melee', longa = d && ['rifle','shotgun','sniper'].includes(d.key);
     tempo += dt; dor = Math.max(0, dor - dt); pouso = Math.max(0, pouso - dt); golpe = Math.max(0, golpe - dt); coice *= Math.exp(-dt*11);
     if (c.cooldown > cd + .01) { if (faca) golpe = .45; else if (gun) coice = 1; } cd = c.cooldown;
@@ -1772,7 +1778,7 @@ function criarBoneco(pBody) {
           pBody.rotation.x += ((state.stance === 'prone' ? -Math.PI/2.2 : 0) - pBody.rotation.x) * 0.2;
           pBody.position.y += ((state.stance === 'prone' ? 0.25 : (state.stance === 'crouch' ? -0.35 : 0)) - pBody.position.y) * 0.2;
           player.rotation.y = state.yaw;
-          boneco(dt, { def: getEquippedDef(), moving: isMoving, sprint: isSprinting, stance: state.stance, grounded: state.grounded, cooldown: state.fireCooldown, combat: state.isAiming || state.combatTurnTimer > 0, hp: state.hp, reload: state.isReloading, gather: !!state.activeSource, back: isMoving && isCombatStance && mv.x * -Math.sin(state.bodyYaw) + mv.z * -Math.cos(state.bodyYaw) < -0.3 });
+          boneco(dt, { def: getEquippedDef(), moving: isMoving, sprint: isSprinting, stance: state.stance, grounded: state.grounded, cooldown: state.fireCooldown, combat: state.isAiming || state.combatTurnTimer > 0, hp: state.hp, reload: state.isReloading, gather: state.invOpen && !!state.activeSource, back: isMoving && isCombatStance && mv.x * -Math.sin(state.bodyYaw) + mv.z * -Math.cos(state.bodyYaw) < -0.3 });
           rightArmPivot.rotation.x = isCombatStance ? (state.pitch + state.recoil) : 0.12;
 
           const eyeH = state.stance === 'prone' ? 0.45 : (state.stance === 'crouch' ? 1.15 : 1.76);
