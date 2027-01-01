@@ -19,7 +19,7 @@ function criarBoneco(pBody) {
   const def = [['hips',null,[0,.02,0],[0,.18,0],.17],['spine','hips',[0,.18,0],[0,.38,0],.17],['chest','spine',[0,.38,0],[0,.6,0],.19],
     ['neck','chest',[0,.6,0],[0,.7,0],.08],['head','neck',[0,.7,0],[0,.93,0],.14]];
   for (const [n,x] of [['L',1],['R',-1]]) def.push(
-    ['ua'+n,'chest',[.22*x,.52,0],[.40*x,.29,0],.07], ['fa'+n,'ua'+n,[.40*x,.29,0],[.57*x,.09,0],.062], ['ha'+n,'fa'+n,[.57*x,.09,0],[.68*x,-.05,0],.065],
+    ['ua'+n,'chest',[.2*x,.52,0],[.48*x,.52,0],.07], ['fa'+n,'ua'+n,[.48*x,.52,0],[.76*x,.52,0],.065], ['ha'+n,'fa'+n,[.76*x,.52,0],[.94*x,.52,0],.065],
     ['th'+n,'hips',[.11*x,0,0],[.17*x,-.45,0],.1], ['sh'+n,'th'+n,[.17*x,-.45,0],[.195*x,-.86,-.02],.07], ['ft'+n,'sh'+n,[.195*x,-.86,-.02],[.2*x,-.93,.12],.065]);
   for (const [name,par,a,b,r] of def) {
     const bone = new THREE.Bone(), o = { name, par, bone, a: V(...a), b: V(...b), r };
@@ -46,7 +46,7 @@ function criarBoneco(pBody) {
       return { kb, sh: B['sh'+n].bone }; });
     joelhos.push(...J);
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(idx,4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(wei,4));
-    src.material.skinning = true;
+    if (src.material.map) src.material.map.encoding = THREE.LinearEncoding; Object.assign(src.material, { skinning: true, metalness: 0, roughness: .85, metalnessMap: null, roughnessMap: null });
     model = new THREE.SkinnedMesh(geo, src.material); model.castShadow = true; model.frustumCulled = false;
     model.add(B.hips.bone); model.updateMatrixWorld(true); model.bind(new THREE.Skeleton(S.map(s => s.bone).concat(J.map(j => j.kb))));
     inner = new THREE.Group(); inner.add(model); tilt.add(inner);
