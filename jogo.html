@@ -11,155 +11,121 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script>
-// ===== Personagem com esqueleto (base.glb) =====
+// ===== Personagem com animações do Mixamo (base.glb) =====
 function criarBoneco(pBody) {
-  const V = (x,y,z) => new THREE.Vector3(x,y,z), S = [], B = {};
+  const V = (x,y,z) => new THREE.Vector3(x,y,z), Q = () => new THREE.Quaternion();
   const root = new THREE.Group(), tilt = new THREE.Group(); root.rotation.y = Math.PI; root.add(tilt);
-  // osso: nome, pai, início, fim, grossura
-  const def = [['hips',null,[0,.02,0],[0,.18,0],.17],['spine','hips',[0,.18,0],[0,.38,0],.17],['chest','spine',[0,.38,0],[0,.6,0],.19],
-    ['neck','chest',[0,.6,0],[0,.7,0],.08],['head','neck',[0,.7,0],[0,.93,0],.14]];
-  for (const [n,x] of [['L',1],['R',-1]]) def.push(
-    ['ua'+n,'chest',[.2*x,.52,0],[.48*x,.52,0],.07], ['fa'+n,'ua'+n,[.48*x,.52,0],[.76*x,.52,0],.065], ['ha'+n,'fa'+n,[.76*x,.52,0],[.94*x,.52,0],.065],
-    ['th'+n,'hips',[.11*x,0,0],[.17*x,-.45,0],.1], ['sh'+n,'th'+n,[.17*x,-.45,0],[.195*x,-.86,-.02],.07], ['ft'+n,'sh'+n,[.195*x,-.86,-.02],[.2*x,-.93,.12],.065]);
-  for (const [name,par,a,b,r] of def) {
-    const bone = new THREE.Bone(), o = { name, par, bone, a: V(...a), b: V(...b), r };
-    o.dir = o.b.clone().sub(o.a).normalize(); bone.position.copy(o.a); if (par) { bone.position.sub(B[par].a); B[par].bone.add(bone); }
-    B[name] = o; S.push(o);
-  }
-  let alt = .95, mv = 0, rn = 0, coice = 0, joelhos = [], pronto = false, t = 0, golpe = 0, cd = 0, tempo = 0, ant = 'stand', trans = 0, ar = false, pouso = 0, hp = null, dor = 0, morto = 0, model, inner;
-  new THREE.GLTFLoader().load('base.glb', gltf => {
-    let src; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh) src = o; });
-    const geo = src.geometry.clone().applyMatrix4(src.matrixWorld), p = geo.attributes.position, n = p.count;
-    const idx = new Uint16Array(n*4), wei = new Float32Array(n*4), v = V(0,0,0), line = new THREE.Line3(), q = V(0,0,0);
-    for (let i=0;i<n;i++) {
-      v.fromBufferAttribute(p,i);
-      const c = S.map((s,k) => {
-        if ((s.name.endsWith('L') && v.x < 0) || (s.name.endsWith('R') && v.x > 0)) return [k,0];
-        line.set(s.a,s.b).closestPointToPoint(v,true,q); return [k, Math.pow(s.r/(q.distanceTo(v)+.001), 5)];
-      }).sort((a,b) => b[1]-a[1]).slice(0,3);
-      const sum = c[0][1]+c[1][1]+c[2][1];
-      c.forEach((e,j) => { idx[i*4+j] = e[0]; wei[i*4+j] = e[1]/sum; });
+  const B = {}, A = {}, W = {}, salvos = new Map();
+  let mixer, pronto = false, tempo = 0, golpe = 0, coice = 0, cd = 0, hp = null, dor = 0, morto = 0, noAr = false, pouso = 0, pulo = 'jump', baixo = false;
+  new THREE.GLTFLoader().load('base.glb', g => {
+    g.scene.traverse(o => {
+      if (o.isBone) B[o.name.replace(/^mixamorig:?/, '')] = o;
+      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const m = o.material; if (m.map) m.map.encoding = THREE.LinearEncoding; Object.assign(m, { skinning: true, metalness: 0, roughness: .85, metalnessMap: null, roughnessMap: null }); }
+    });
+    mixer = new THREE.AnimationMixer(g.scene);
+    const quadril = c => c.tracks.find(t => /Hips\.position$/.test(t.name));
+    const y0 = quadril(g.animations.find(a => a.name === 'idle')).values[1];
+    for (const c of g.animations) {
+      if (c.name.includes('jump')) { const v = quadril(c).values; for (let i=1;i<v.length;i+=3) v[i] = Math.min(v[i], y0); }
+      const a = A[c.name] = mixer.clipAction(c); a.play(); W[c.name] = c.name === 'idle' ? 1 : 0; a.setEffectiveWeight(W[c.name]);
     }
-    const J = ['L','R'].map((n,j) => { const x = j ? -1 : 1, kb = new THREE.Bone(); kb.position.set(.06*x, -.45, 0); B['th'+n].bone.add(kb);
-      for (let i=0;i<p.count;i++) { v.fromBufferAttribute(p,i); const dy = Math.abs(v.y + .45); if (v.x*x <= 0 || dy > .14) continue;
-        const f = Math.min(1, (1 - dy/.14)*1.5); for (let m=0;m<3;m++) wei[i*4+m] *= 1-f; idx[i*4+3] = S.length+j; wei[i*4+3] = f; }
-      return { kb, sh: B['sh'+n].bone }; });
-    joelhos.push(...J);
-    geo.setAttribute('skinIndex', new THREE.BufferAttribute(idx,4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(wei,4));
-    if (src.material.map) src.material.map.encoding = THREE.LinearEncoding; Object.assign(src.material, { skinning: true, metalness: 0, roughness: .85, metalnessMap: null, roughnessMap: null });
-    model = new THREE.SkinnedMesh(geo, src.material); model.castShadow = true; model.frustumCulled = false;
-    model.add(B.hips.bone); model.updateMatrixWorld(true); model.bind(new THREE.Skeleton(S.map(s => s.bone).concat(J.map(j => j.kb))));
-    inner = new THREE.Group(); inner.add(model); tilt.add(inner);
-    pBody.children.forEach(c => { if (c.isMesh) c.visible = false; }); pBody.add(root); pronto = true;
+    A.crouch.timeScale = 0; A.crouch.time = A.crouch.getClip().duration;
+    mixer.update(0); g.scene.updateMatrixWorld(true); const alt = B.Head.getWorldPosition(V()).y; g.scene.scale.multiplyScalar(1.6/alt);
+    tilt.add(g.scene); pBody.children.forEach(c => { if (c.isMesh) c.visible = false; }); pBody.add(root); pronto = true;
   }, undefined, e => console.warn('base.glb não carregou', e));
 
+  // aponta um osso (até o filho) para uma direção do boneco: x = para fora, y = cima, z = frente
+  function apontar(nome, filho, d, peso) {
+    const o = B[nome], f = B[filho]; if (!o || !f) return;
+    if (!salvos.has(o)) salvos.set(o, o.quaternion.clone());
+    tilt.updateMatrixWorld(true);
+    const x = nome.startsWith('Right') ? -1 : 1;
+    const alvo = V(d[0]*x, d[1], d[2]).normalize().applyQuaternion(tilt.getWorldQuaternion(Q()));
+    const atual = f.getWorldPosition(V()).sub(o.getWorldPosition(V())).normalize();
+    const mundo = Q().setFromUnitVectors(atual, alvo).multiply(o.getWorldQuaternion(Q()));
+    o.quaternion.slerp(o.parent.getWorldQuaternion(Q()).invert().multiply(mundo), peso);
+  }
   // armas low poly: medidas [largura, altura, comprimento, y, z, cor]; a mão fica na origem, a ponta em -Z
-  const M = 0x2b2f36, A = 0x6b4a2f, F = 0xb9c0c8, armas = new THREE.Group(), feitas = {}; pBody.add(armas);
+  const M = 0x2b2f36, MAD = 0x6b4a2f, F = 0xb9c0c8, armas = new THREE.Group(), feitas = {}; pBody.add(armas);
   const pecas = {
     pistol: [[.045,.06,.24,.045,-.08,M],[.04,.12,.06,-.03,.01,0x17191d]],
-    rifle: [[.06,.09,.4,.04,-.1,M],[.03,.03,.34,.06,-.46,M],[.05,.16,.08,-.07,-.14,0x17191d],[.055,.1,.22,.01,.2,A]],
-    shotgun: [[.06,.085,.28,.04,-.05,M],[.04,.04,.52,.06,-.44,M],[.065,.06,.18,.015,-.34,A],[.055,.1,.24,0,.2,A]],
+    rifle: [[.06,.09,.4,.04,-.1,M],[.03,.03,.34,.06,-.46,M],[.05,.16,.08,-.07,-.14,0x17191d],[.055,.1,.22,.01,.2,MAD]],
+    shotgun: [[.06,.085,.28,.04,-.05,M],[.04,.04,.52,.06,-.44,M],[.065,.06,.18,.015,-.34,MAD],[.055,.1,.24,0,.2,MAD]],
     sniper: [[.055,.085,.42,.04,-.1,0x3d4a36],[.028,.028,.56,.055,-.58,M],[.045,.045,.22,.125,-.08,M],[.055,.11,.26,0,.22,0x3d4a36]],
-    knife: [[.035,.045,.11,0,0,A],[.012,.045,.2,.005,-.15,F]],
-    machete: [[.04,.05,.13,0,0,A],[.014,.08,.46,.015,-.29,F]],
-    bat: [[.035,.035,.22,0,-.04,A],[.065,.065,.48,0,-.38,A]]
+    knife: [[.035,.045,.11,0,0,MAD],[.012,.045,.2,.005,-.15,F]],
+    machete: [[.04,.05,.13,0,0,MAD],[.014,.08,.46,.015,-.29,F]],
+    bat: [[.035,.035,.22,0,-.04,MAD],[.065,.065,.48,0,-.38,MAD]]
   };
   for (const k in pecas) {
     const g = feitas[k] = new THREE.Group(); g.visible = false; armas.add(g);
     for (const [w,h,l,y,z,cor] of pecas[k]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,l), new THREE.MeshStandardMaterial({ color: cor, roughness: .55, metalness: .25 })); m.position.set(0,y,z); m.castShadow = true; g.add(m); }
   }
 
+  let peso = 0, pose = {};
+
   return function update(dt, c) {
     if (!pronto) return;
-    const d = c.def, gun = d && d.type === 'gun', longa = d && ['rifle','shotgun','sniper'].includes(d.key), faca = d && d.type === 'melee';
-    tempo += dt; trans = Math.max(0, trans - dt); pouso = Math.max(0, pouso - dt); dor = Math.max(0, dor - dt);
-    if ((c.stance === 'prone') !== (ant === 'prone')) trans = .5; ant = c.stance;
-    if (ar && c.grounded) pouso = .22; ar = !c.grounded;
+    const d = c.def, gun = d && d.type === 'gun', faca = d && d.type === 'melee', longa = d && ['rifle','shotgun','sniper'].includes(d.key);
+    tempo += dt; dor = Math.max(0, dor - dt); pouso = Math.max(0, pouso - dt); golpe = Math.max(0, golpe - dt); coice *= Math.exp(-dt*11);
+    if (c.cooldown > cd + .01) { if (faca) golpe = .45; else if (gun) coice = 1; } cd = c.cooldown;
     if (hp !== null && c.hp < hp) dor = .3; if (c.hp !== undefined) hp = c.hp;
     morto = c.dead ? morto + dt : 0;
-    const mira = gun && c.combat, caindo = morto > .35, deitado = caindo || (c.stance === 'prone' && !trans && !c.dead);
-    const agach = !deitado && (c.stance === 'crouch' || trans > 0 || morto > 0);
-    if (c.cooldown > cd + .01) { if (faca) golpe = .45; else if (gun) coice = 1; } coice *= Math.exp(-dt*11); cd = c.cooldown; golpe = Math.max(0, golpe - dt);
-    mv += ((c.moving ? 1 : 0) - mv) * Math.min(1, dt*6); rn += ((c.sprint ? 1 : 0) - rn) * Math.min(1, dt*4);
-    if (mv > .02) t += dt * (6.2 + rn*4.6) * (c.back ? -1 : 1);
-    const w = Math.sin(t) * mv, pe = {}, P = {}, ar1 = Math.sin(tempo * 1.9);
-    // direções: x = para fora do corpo, y = cima, z = frente
-    const both = (k,v) => { P[k+'L'] = v; P[k+'R'] = v; };
-    const parado = 1 - mv, peso = Math.sin(tempo*.55) * parado, A = .44 + rn*.5;
-    P.spine = [peso*.035 + w*.03, 1, .02 + rn*.2 + mv*.04 + ar1*.012];
-    P.chest = [-peso*.025, 1, .02 + rn*.28 + ar1*.03];
-    P.head = [Math.sin(tempo*.31)*.07*parado, 1, -rn*.1 - ar1*.012];
-    both('ua',[.17+ar1*.025+rn*.08,-1,0]); both('fa',[.07,-1,.05+ar1*.03]);
-    for (const [n,f] of [['L',t],['R',t+Math.PI]]) {
-      const sw = Math.max(0, -Math.sin(f)), a = A*Math.cos(f)*mv + rn*.22;
-      const joelho = (.07 + (1+rn*.9)*sw*sw + rn*sw*.55 + .18*Math.pow(Math.max(0,Math.cos(f-.5)),4) + rn*.25)*mv + .03;
-      const folga = peso * (n==='L' ? 1 : -1);
-      P['th'+n] = [.04 + folga*.03, -Math.cos(a), Math.sin(a) + Math.max(0,folga)*.06];
-      P['sh'+n] = [.02, -Math.cos(a-joelho), Math.sin(a-joelho) - Math.max(0,folga)*.05];
-      pe[n] = (.55*Math.max(0,Math.sin(f))*Math.max(0,-Math.cos(f)) - .3*Math.pow(Math.max(0,Math.cos(f)),3) + .5*sw*rn) * mv;
-      if (mv > .05 && (n === 'L' ? !longa && !mira : !d)) { const b = -Math.cos(f)*(.42+rn*.55)*mv - rn*.12; P['ua'+n] = [.13+rn*.07, -Math.cos(b), Math.sin(b)];
-        const e = b + .15 + Math.max(0,-Math.cos(f))*.25*mv + rn*1.4; P['fa'+n] = [.05-rn*.12, -Math.cos(e), Math.sin(e)]; }
-    }
-    if (d && !longa) { P.uaR = [.1,-1,.12]; P.faR = [0,-.3,1]; }
-    if (longa) { P.uaR = [.2,-.9,0]; P.faR = [-.45,-.1,.9]; P.uaL = [-.15,-.65,.75]; P.faL = [-.7,.15,.7]; }
-    if (mira && !longa) { both('ua',[-.2,-.08,1]); both('fa',[-.3,.02,1]); }
-    if (mira && longa) { P.uaR = [.45,-.55,.3]; P.faR = [-.55,.35,.75]; P.uaL = [-.3,-.25,1]; P.faL = [-.55,.1,.85]; }
-    if (golpe > .3) { P.uaR = [.4,-.3,-.7]; P.faR = [0,.5,.8]; } else if (golpe > .14) { P.uaR = [-.1,-.15,1]; P.faR = [-.2,0,1]; P.spine = [0,1,.3]; }
-    if (agach) { P.spine = [0,1,.22+ar1*.02];
-      if (c.moving) for (const [n,s] of [['L',w],['R',-w]]) { const sobe = Math.max(0, Math.cos(t) * (n==='L'?1:-1)); P['th'+n] = [.1,-.6,.65+s*.55]; P['sh'+n] = [.04,-1+sobe*.6,-.55-sobe*.5]; }
-      else { P.thL = [.14,-.12,1]; P.shL = [.02,-1,.04]; P.thR = [.07,-1,.12]; P.shR = [.02,-.1,-1]; } }
-    if (!c.grounded) { P.thL = [.1,-.5,.8]; P.shL = [0,-1,-.6]; P.thR = [.08,-1,-.1]; P.shR = [0,-.7,-.8]; }
-    if (deitado) {
-      P.spine = [0,1,-.25]; P.head = [0,.5,-1];
-      for (const [n,s] of [['L',w],['R',-w]]) { P['th'+n] = [.18+s*.15,-1,0]; P['sh'+n] = [.1,-1,0]; P['ua'+n] = [.5,.6+s*.3,.3]; P['fa'+n] = [-.3,1,.2]; }
-      if (d) { P.uaR = [.2,.8,.4]; P.faR = [-.3,1,0]; P.uaL = [-.1,.9,.3]; P.faL = [-.5,.9,0]; }
-    }
-    if (pouso && c.grounded && !agach && !deitado) for (const n of ['L','R']) { P['th'+n] = [.1,-.75,.65]; P['sh'+n] = [.03,-.8,-.6]; P.spine = [0,1,.3]; }
-    if (c.reload) { P.uaL = [-.2,-.75,.55]; P.faL = [-.65,.15+Math.sin(tempo*8)*.45,.7]; P.uaR = [.2,-.85,.2]; P.faR = [-.35,.1,.9]; P.head = [0,1,.3]; }
-    if (c.gather && !deitado) { const g = Math.sin(tempo*9); P.spine = [0,1,.55]; P.uaR = [.15,-.5+g*.35,.8]; P.faR = [-.1,-.4+g*.7,.8]; }
-    if (dor) { P.spine = [0,1,-.3]; P.head = [0,1,-.4]; P.uaL = [.5,-.8,.2]; }
-    if (caindo) { Object.assign(P, { spine:[0,1,0], head:[.3,1,0], uaL:[.8,-.5,0], uaR:[.7,-.7,0], faL:[.6,-.7,0], faR:[.5,-.9,0], thL:[.2,-1,0], shL:[.1,-1,0], thR:[.05,-1,0], shR:[0,-1,0] }); }
-    if (coice > .02) { P.chest = [P.spine[0], 1, P.spine[2] - coice*.14]; for (const n of ['uaR','faR','faL']) if (P[n]) P[n] = [P[n][0], P[n][1] + coice*.16, P[n][2]]; }
-    if (agach || deitado || dor || golpe || c.gather) P.chest = P.spine; P.neck = P.head;
-    const k = 1 - Math.exp(-dt * (golpe ? 18 : 9)), world = {};
-    for (const s of S) {
-      const v = P[s.name], x = s.name.endsWith('R') ? -1 : 1, alvo = new THREE.Quaternion();
-      const nome = s.name.slice(0,2);
-      if (v) alvo.setFromUnitVectors(s.dir, V(v[0]*x, v[1], v[2]).normalize());
-      else if (nome === 'ha') alvo.copy(world[s.par]);
-      else if (nome === 'ft') { const sh = world[s.par], g = 2*Math.acos(Math.min(1, Math.abs(sh.w))); alvo.setFromAxisAngle(V(1,0,0), deitado ? 1.1 : (!c.grounded ? .4 : pe[s.name.slice(2)] || 0)).premultiply(new THREE.Quaternion().slerp(sh, Math.max(0, Math.min(1, (g-.3)/.7)))); }
-      if (nome === 'fa' || nome === 'ha') { const d0 = P['fa' + s.name.slice(2)]; if (d0) alvo.premultiply(new THREE.Quaternion().setFromAxisAngle(V(d0[0]*x, d0[1], d0[2]).normalize(), x * Math.PI/4 * (1 - Math.max(0, V(...d0).normalize().z)))); }
-      const local = s.par ? world[s.par].clone().invert().multiply(alvo) : alvo;
-      if (mv > .05 && !deitado && (s.name === 'hips' || s.name === 'spine' || s.name === 'chest')) alvo.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0), w * (s.name === 'hips' ? .11 : -.09)));
-      world[s.name] = alvo;
-      const parte = s.name.slice(0,2), vel = golpe ? 20 : (parte==='th'||parte==='sh'||parte==='ft') ? (mv > .1 ? 20 : 10) : parte==='ua' ? 11 : parte==='fa' ? 9 : parte==='ha' ? 8 : 7;
-      s.bone.quaternion.slerp(local, 1 - Math.exp(-dt*vel));
-    }
-    for (const j of joelhos) { j.kb.quaternion.identity().slerp(j.sh.quaternion, .5); const c2 = Math.max(.6, Math.abs(j.kb.quaternion.w)); j.kb.scale.set(1 + (1/c2-1)*.5, 1, 1/c2); }
-    // chão: usa a posição real de joelhos e tornozelos
-    tilt.rotation.x += ((deitado ? (caindo ? -1 : 1) * Math.PI/2 : 0) - tilt.rotation.x) * k;
-    inner.position.set(0,0,0); model.position.set(0,0,0); inner.updateMatrixWorld(true);
-    let low = 9; for (const n of ['L','R']) {
-      const joelho = inner.worldToLocal(B['sh'+n].bone.getWorldPosition(V(0,0,0)));
-      const pe2 = inner.worldToLocal(B['sh'+n].bone.localToWorld(B['sh'+n].b.clone().sub(B['sh'+n].a)));
-      low = Math.min(low, joelho.y - .08, pe2.y - .09);
-    }
-    const chao = deitado ? 0 : (c.grounded ? -low + mv * Math.abs(Math.sin(t)) * (.012 + rn*.05) : .95);
-    alt += (chao - alt) * Math.min(1, k*1.6); inner.position.y = alt; inner.position.x = (Math.sin(t)*.022*mv + Math.sin(tempo*.55)*.018*(1-mv)) * (deitado ? 0 : 1);
-    tilt.position.y += ((deitado ? .17 : 0) - tilt.position.y) * k;
+    const mira = gun && c.combat, deitado = c.stance === 'prone' && !c.dead, agach = c.stance === 'crouch';
+    if (!c.grounded && !noAr) { pulo = c.moving ? 'runjump' : 'jump'; A[pulo].reset().play(); A[pulo].time = pulo === 'jump' ? .45 : .08; }
+    if (c.grounded && noAr) pouso = .22; noAr = !c.grounded;
+    // qual animação vale agora
+    if (agach !== baixo) { baixo = agach; }
+    let alvo = 'idle';
+    if (noAr || pouso) alvo = pulo;
+    else if (agach) alvo = c.moving ? 'crouchwalk' : 'crouch';
+    else if (c.moving && !deitado) alvo = c.sprint ? 'run' : 'walk';
+    // "agachar" é o seu a3: de trás para frente abaixa, normal levanta
+    const ag = A.crouch, fim = ag.getClip().duration;
+    ag.time = Math.max(0, Math.min(fim, ag.time + dt * (agach ? -2.6 : 2.6)));
+    if (!agach && ag.time < fim - .15 && !c.moving && !noAr) alvo = 'crouch';
+    const re = c.back ? -1 : 1;
+    A.walk.timeScale = 1.7*re; A.crouchwalk.timeScale = .7*re; A.run.timeScale = 1.05*re;
+    for (const n in A) { W[n] += ((n === alvo ? 1 : 0) - W[n]) * (1 - Math.exp(-dt*11)); A[n].setEffectiveWeight(W[n]); }
+    salvos.forEach((q, o) => o.quaternion.copy(q)); salvos.clear();
+    mixer.update(dt);
+    // braços e tronco por cima da animação (armas e ações)
+    const p = {}, w = c.moving ? Math.sin(tempo*5) : 0;
+    const braco = (lado, cima, ante) => { p[lado+'Arm'] = cima; p[lado+'ForeArm'] = ante; };
+    if (d && !longa) braco('Right', [.15,-1,.15], [0,-.3,1]);
+    if (longa) { braco('Right', [.2,-.9,0], [-.45,-.1,.9]); braco('Left', [-.1,-.65,.75], [-.75,.15,.65]); }
+    if (mira && !longa) { braco('Right', [-.2,-.08,1], [-.3,.02,1]); braco('Left', [-.2,-.08,1], [-.35,.02,1]); }
+    if (mira && longa) { braco('Right', [.45,-.55,.3], [-.55,.35,.75]); braco('Left', [-.2,-.25,1], [-.6,.1,.8]); }
+    if (golpe > .3) braco('Right', [.4,-.3,-.7], [0,.5,.8]); else if (golpe > .1) braco('Right', [-.1,-.15,1], [-.2,0,1]);
+    if (coice > .05 && p.RightForeArm) { p.RightForeArm = [p.RightForeArm[0], p.RightForeArm[1] + coice*.2, p.RightForeArm[2]]; }
+    if (c.reload) { braco('Left', [-.2,-.75,.55], [-.65,.15+Math.sin(tempo*8)*.4,.7]); braco('Right', [.2,-.85,.2], [-.35,.1,.9]); }
+    if (c.gather) braco('Right', [.15,-.5+Math.sin(tempo*9)*.35,.8], [-.1,-.4,.8]);
+    if (dor) p.Spine = [0,1,-.3];
+    if (deitado) { braco('Right', [.35,.7,.15], [-.3,1,.1+w*.2]); braco('Left', [.35,.7,.15], [-.3,1,.1-w*.2]);
+      p.RightUpLeg = [.15+w*.12,-1,0]; p.LeftUpLeg = [.15-w*.12,-1,0]; p.RightLeg = [.02,-1,0]; p.LeftLeg = [.02,-1,0]; }
+    // entra e sai das poses suavemente
+    const ativo = Object.keys(p).length > 0; if (ativo) pose = p;
+    peso += ((ativo ? 1 : 0) - peso) * (1 - Math.exp(-dt*(golpe ? 20 : 10)));
+    const filhos = { Spine:'Neck', RightArm:'RightForeArm', RightForeArm:'RightHand', LeftArm:'LeftForeArm', LeftForeArm:'LeftHand', RightUpLeg:'RightLeg', RightLeg:'RightFoot', LeftUpLeg:'LeftLeg', LeftLeg:'LeftFoot' };
+    if (peso > .01) for (const n in filhos) if (pose[n]) apontar(n, filhos[n], pose[n], peso);
+    // deitar e morrer
+    const k = 1 - Math.exp(-dt*6), giro = deitado ? Math.PI/2 : (c.dead && morto > .15 ? -Math.PI/2 : 0);
+    tilt.rotation.x += (giro - tilt.rotation.x) * k;
+    const t = Math.abs(tilt.rotation.x) / (Math.PI/2);
+    tilt.position.set(0, .17*t, (tilt.rotation.x > 0 ? .85 : -.85) * t);
+    tilt.position.z *= -1;
     pBody.rotation.x = 0; pBody.position.y = 0;
     // arma presa na mão direita
     const antiga = pBody.children.find(o => o.userData.arma); if (antiga) antiga.children[0].visible = false;
-    for (const k in feitas) feitas[k].visible = !!d && d.key === k && !c.dead;
+    for (const n in feitas) feitas[n].visible = !!d && d.key === n && !c.dead;
     pBody.updateMatrixWorld(true);
-    const ponto = (n, f) => pBody.worldToLocal(B['fa'+n].bone.localToWorld(B['fa'+n].b.clone().sub(B['fa'+n].a).multiplyScalar(f)));
-    const mao = ponto('R', 1.25), dir = V(0, mira ? 0 : -.3, -1);
-    if (longa) { dir.copy(ponto('L', 1.25)).sub(mao); if (mira) dir.set(0,0,-1); }
-    if (faca) { dir.copy(mao).sub(ponto('R', 0)).normalize(); dir.y += golpe ? 0 : .8; }
-    armas.position.copy(mao); armas.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V(0,0,-1), dir.normalize()), k);
+    const ponto = n => pBody.worldToLocal(B[n].getWorldPosition(V()));
+    const mao = ponto('RightHand').lerp(ponto('RightHandMiddle1'), .8), dir = V(0, mira ? 0 : -.3, -1);
+    if (longa && !mira) dir.copy(ponto('LeftHand')).sub(mao);
+    if (faca) { dir.copy(mao).sub(ponto('RightForeArm')).normalize(); dir.y += golpe ? 0 : .8; }
+    armas.position.copy(mao); armas.quaternion.slerp(Q().setFromUnitVectors(V(0,0,-1), dir.normalize()), .5);
   };
 }
-  </script>
+</script>
   <style>
     * { box-sizing: border-box; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; background: #090b0f; font-family: system-ui, -apple-system, sans-serif; color: #e5e7eb; touch-action: none; }
@@ -1775,7 +1741,7 @@ function criarBoneco(pBody) {
           const isSprinting = state.sprintToggle && isMoving && state.stance === 'stand' && state.stamina > 1;
           state.isSprinting = isSprinting;
           state.stamina = isSprinting ? Math.max(0, state.stamina - 18 * dt) : Math.min(state.maxStamina, state.stamina + 16 * dt);
-          const spd = state.stance === 'prone' ? 1.3 : (state.stance === 'crouch' ? 2.4 : (isSprinting ? 6.8 : 2.4));
+          const spd = state.stance === 'prone' ? 0.8 : (state.stance === 'crouch' ? 1.5 : (isSprinting ? 6.0 : 1.5));
           if (isMoving) {
             mv.normalize(); player.position.addScaledVector(mv, spd * dt); resolveCircleBox(player.position, 0.42);
             state.walkCycle += dt * (isSprinting ? 13 : 8.5);
