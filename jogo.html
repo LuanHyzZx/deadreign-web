@@ -27,7 +27,7 @@ function criarBoneco(pBody) {
     const y0 = quadril(g.animations.find(a => a.name === 'idle')).values[1];
     const cortar = (c, a, b) => new THREE.AnimationClip(c.name, (b-a)/30, c.tracks.map(tr => {
       const ip = tr.createInterpolant(), n = tr.getValueSize(), T = [], X = [];
-      const ini = Array.from(ip.evaluate(a/30)), fim = Array.from(ip.evaluate(b/30)), L = b-a, K = 10;
+      const ini = Array.from(ip.evaluate(a/30)), fim = Array.from(ip.evaluate(b/30)), L = b-a, K = Math.max(1, Math.min(10, a));
       const quadro = f => { const v = Array.from(ip.evaluate(f/30)), u = (f-a)/L; if (n === 3) for (const i of [0,2]) v[i] -= (fim[i]-ini[i])*u; return v; };
       for (let f=a; f<=b; f++) { const v = quadro(f); T.push((f-a)/30);
         if (f > b-K) { let m = (f-(b-K))/K; m = m*m*(3-2*m); const o = quadro(f-L);
@@ -37,12 +37,22 @@ function criarBoneco(pBody) {
         X.push(...v); }
       return new tr.constructor(tr.name, T, X);
     }));
-    const trecho = { walk: [25,67], crouchwalk: [15,39] };
+    const trecho = { walk: [25,67], crouchwalk: [15,39], rWalk: [51,90], rAim: [2,24], crawl: [4,65] };
     for (let c of g.animations) {
       if (trecho[c.name]) c = cortar(c, ...trecho[c.name]);
-      if (c.name.includes('jump')) { const v = quadril(c).values; for (let i=1;i<v.length;i+=3) v[i] = Math.min(v[i], y0); }
+      if (/jump/i.test(c.name)) { const v = quadril(c).values; for (let i=1;i<v.length;i+=3) v[i] = Math.min(v[i], y0); }
       const a = A[c.name] = mixer.clipAction(c); a.play(); W[c.name] = c.name === 'idle' ? 1 : 0; a.setEffectiveWeight(W[c.name]);
+      if (/^(stab|smash|punch|pick|loot|pFire)/.test(c.name)) {
+        const cima = c.tracks.filter(t => !/Hips|UpLeg|Leg\.|Foot|Toe/.test(t.name)), u = 'u_' + c.name;
+        A[u] = mixer.clipAction(new THREE.AnimationClip(u, c.duration, cima)); A[u].play(); W[u] = 0; A[u].setEffectiveWeight(0); A[u].timeScale = a.timeScale = 0;
+        // trecho do golpe: em volta do instante em que o braço se move mais rápido
+        const braco = cima.filter(t => /(Arm)\.quaternion/.test(t.name)).map(t => t.createInterpolant());
+        let melhor = 0, pico = c.duration/2;
+        for (let x=0; x<c.duration-.05; x+=1/30) { let v = 0; for (const ip of braco) { const q = Array.from(ip.evaluate(x)), r = ip.evaluate(x+.05); v += 1 - Math.abs(q[0]*r[0]+q[1]*r[1]+q[2]*r[2]+q[3]*r[3]); } if (v > melhor) { melhor = v; pico = x; } }
+        janela[c.name] = [Math.max(0, pico-.4), Math.min(c.duration, pico+.5)];
+      }
     }
+    A.rAim.timeScale = A.crawl.timeScale = 1;
     A.jump.timeScale = 0; A.runjump.timeScale = 0; A.crouch.timeScale = 0; A.crouch.time = A.crouch.getClip().duration;
     mixer.update(0); g.scene.updateMatrixWorld(true); const alt = B.Head.getWorldPosition(V()).y; g.scene.scale.multiplyScalar(1.6/alt);
     tilt.add(g.scene); pBody.children.forEach(c => { if (c.isMesh) c.visible = false; }); pBody.add(root); pronto = true;
@@ -75,14 +85,25 @@ function criarBoneco(pBody) {
     for (const [w,h,l,y,z,cor] of pecas[k]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,l), new THREE.MeshStandardMaterial({ color: cor, roughness: .55, metalness: .25 })); m.position.set(0,y,z); m.castShadow = true; g.add(m); }
   }
 
-  let peso = 0, pose = {}, folga = 0;
+  let peso = 0, pose = {}, folga = 0, acao = null, vez = 0, tiro = 0, arma = null;
+  const janela = {};
 
   return function update(dt, c) {
     if (!pronto) return;
     folga = c.moving ? .12 : Math.max(0, folga - dt); if (folga && !c.dead) c.moving = true;
     const d = c.def, gun = d && d.type === 'gun', faca = d && d.type === 'melee', longa = d && ['rifle','shotgun','sniper'].includes(d.key);
     tempo += dt; dor = Math.max(0, dor - dt); pouso = Math.max(0, pouso - dt); golpe = Math.max(0, golpe - dt); coice *= Math.exp(-dt*11);
-    if (c.cooldown > cd + .01) { if (faca) golpe = .45; else if (gun) coice = 1; } cd = c.cooldown;
+    const agir = (n, dur) => { acao = { n, t: 0, dur }; };
+    if (c.cooldown > cd + .01) {
+      vez ^= 1;
+      if (gun) { coice = 1; tiro = .35; if (!longa) agir('pFire', .35); }
+      else if (!d) agir(vez ? 'punchR' : 'punchL', .55);
+      else if (d.key === 'knife') agir(vez ? 'stab1' : 'stab2', .6);
+      else agir('smash', .75);
+    }
+    cd = c.cooldown; tiro = Math.max(0, tiro - dt);
+    if (d && d.key !== arma && faca) agir('pick', .6); arma = d ? d.key : null;
+    if (c.gather) agir('loot', 1.5);
     if (hp !== null && c.hp < hp) dor = .3; if (c.hp !== undefined) hp = c.hp;
     morto = c.dead ? morto + dt : 0;
     const mira = gun && c.combat, deitado = c.stance === 'prone' && !c.dead && deit === 0, agach = !c.dead && (c.stance === 'crouch' || deit > 0);
@@ -97,40 +118,49 @@ function criarBoneco(pBody) {
     // qual animação vale agora
     if (agach !== baixo) { baixo = agach; }
     let alvo = 'idle';
-    if (noAr || pouso) alvo = pulo;
+    if (deitado) alvo = 'crawl';
+    else if (noAr || pouso) alvo = faca ? 'knifeJump' : pulo;
     else if (agach) alvo = c.moving ? 'crouchwalk' : 'crouch';
-    else if (c.moving && !deitado) alvo = c.sprint ? 'run' : 'walk';
+    else if (c.moving) alvo = longa ? (c.combat ? (tiro ? 'rFireWalk' : 'rAim') : (c.sprint ? 'run' : 'rWalk')) : (c.sprint ? (faca ? 'knifeRun' : 'run') : 'walk');
+    else if (longa) alvo = c.combat ? (tiro ? 'rFire' : 'rAim') : 'rIdle';
     // "agachar" é o seu a3: de trás para frente abaixa, normal levanta
     const ag = A.crouch, fim = ag.getClip().duration;
     ag.time = Math.max(0, Math.min(fim, ag.time + dt * (agach ? -2.6 : 2.6)));
     if (!agach && ag.time < fim - .15 && !c.moving && !noAr) alvo = 'crouch';
     const re = c.back ? -1 : 1;
     A.walk.timeScale = 1.3*re; A.crouchwalk.timeScale = .7*re; A.run.timeScale = 1.05*re;
-    for (const n in A) { W[n] += ((n === alvo ? 1 : 0) - W[n]) * (1 - Math.exp(-dt*11)); A[n].setEffectiveWeight(W[n]); }
+    if (alvo === 'knifeJump') A.knifeJump.time = Math.min(1.5, .4 + voo*1.1);
+    A.crawl.timeScale = c.moving ? re : 0; A.rWalk.timeScale = 1.2*re; A.rAim.timeScale = c.moving ? re : 0; A.rFireWalk.timeScale = re; A.knifeRun.timeScale = 1.1*re;
+    // golpe em pé usa o corpo todo; andando, agachado ou deitado usa só a parte de cima
+    let golpeNome = '';
+    if (acao) { acao.t += dt; const [i, f] = janela[acao.n];
+      golpeNome = (c.moving || agach || deitado || noAr || acao.n === 'pFire' ? 'u_' : '') + acao.n;
+      A[golpeNome].time = i + (f-i)*Math.min(1, acao.t/acao.dur); if (acao.t >= acao.dur) acao = null; }
+    for (const n in janela) for (const m of [n, 'u_'+n]) { W[m] += ((m === golpeNome ? 1 : 0) - W[m]) * (1 - Math.exp(-dt*18)); A[m].setEffectiveWeight(W[m] * (m[1] === '_' ? 8 : 1)); }
+    if (golpeNome && golpeNome[1] !== '_') alvo = '';
+    for (const n in A) if (!(n.replace('u_','') in janela)) { W[n] += ((n === alvo ? 1 : 0) - W[n]) * (1 - Math.exp(-dt*11)); A[n].setEffectiveWeight(W[n]); }
     salvos.forEach((q, o) => o.quaternion.copy(q)); salvos.clear();
     mixer.update(dt);
     // braços e tronco por cima da animação (armas e ações)
     const p = {}, w = c.moving ? Math.sin(tempo*5) : 0;
     const braco = (lado, cima, ante) => { p[lado+'Arm'] = cima; p[lado+'ForeArm'] = ante; };
-    if (d && !longa) { if (c.sprint && c.moving) braco('Right', [.18,-1,-.15], [0,-.35,1]); else braco('Right', [.12,-1,.02], [.04,-.9,.4]); }
-    if (longa) { braco('Right', [.22,-1,-.15], [-.4,-.35,.8]); braco('Left', [0,-.85,.5], [-.75,-.05,.65]); }
-    if (mira && !longa) { braco('Right', [-.2,-.08,1], [-.3,.02,1]); braco('Left', [-.2,-.08,1], [-.35,.02,1]); }
-    if (mira && longa) { braco('Right', [.45,-.55,.3], [-.55,.35,.75]); braco('Left', [-.2,-.25,1], [-.6,.1,.8]); }
-    if (golpe > .3) braco('Right', [.4,-.3,-.7], [0,.5,.8]); else if (golpe > .1) braco('Right', [-.1,-.15,1], [-.2,0,1]);
+    if (d && !longa && !acao && !deitado) { if (c.sprint && c.moving) braco('Right', [.18,-1,-.15], [0,-.35,1]); else braco('Right', [.12,-1,.02], [.04,-.9,.4]); }
+    const capturado = /^r[A-Z]/.test(alvo) || deitado;
+    if (longa && !capturado) { braco('Right', [.22,-1,-.15], [-.4,-.35,.8]); braco('Left', [0,-.85,.5], [-.75,-.05,.65]); }
+    if (mira && !longa && !acao) { braco('Right', [-.2,-.08,1], [-.3,.02,1]); braco('Left', [-.2,-.08,1], [-.35,.02,1]); }
+    if (mira && longa && !capturado) { braco('Right', [.45,-.55,.3], [-.55,.35,.75]); braco('Left', [-.2,-.25,1], [-.6,.1,.8]); }
+    if (golpe > 9) braco('Right', [.4,-.3,-.7], [0,.5,.8]); else if (golpe > .1) braco('Right', [-.1,-.15,1], [-.2,0,1]);
     if (coice > .05 && p.RightForeArm) { p.RightForeArm = [p.RightForeArm[0], p.RightForeArm[1] + coice*.2, p.RightForeArm[2]]; }
     if (c.reload) { braco('Left', [-.2,-.75,.55], [-.65,.15+Math.sin(tempo*8)*.4,.7]); braco('Right', [.2,-.85,.2], [-.35,.1,.9]); }
-    if (c.gather) braco('Right', [.15,-.5+Math.sin(tempo*9)*.35,.8], [-.1,-.4,.8]);
+    if (c.gather === 'x') braco('Right', [.15,-.5+Math.sin(tempo*9)*.35,.8], [-.1,-.4,.8]);
     if (dor) p.Spine = [0,1,-.3];
-    if (deitado) { p.Spine = [0,1,-.22]; p.Neck = [0,1,-.75];
-      braco('Right', [.3,.15+w*.2,1], [-.22,1,.02]); braco('Left', [.3,.15-w*.2,1], [-.22,1,.02]);
-      p.RightUpLeg = [.16+w*.14,-1,0]; p.LeftUpLeg = [.16-w*.14,-1,0]; p.RightLeg = [.05,-1,0]; p.LeftLeg = [.05,-1,0]; }
     // entra e sai das poses suavemente
     const ativo = Object.keys(p).length > 0; if (ativo) pose = p;
     peso += ((ativo ? 1 : 0) - peso) * (1 - Math.exp(-dt*(golpe ? 20 : 10)));
     const filhos = { Spine:'Neck', Neck:'Head', RightArm:'RightForeArm', RightForeArm:'RightHand', LeftArm:'LeftForeArm', LeftForeArm:'LeftHand', RightUpLeg:'RightLeg', RightLeg:'RightFoot', LeftUpLeg:'LeftLeg', LeftLeg:'LeftFoot' };
     if (peso > .01) for (const n in filhos) if (pose[n]) apontar(n, filhos[n], pose[n], peso);
     // deitar e morrer
-    const k = 1 - Math.exp(-dt*6), giro = deitado ? Math.PI/2 : (c.dead && morto > .15 ? -Math.PI/2 : 0);
+    const k = 1 - Math.exp(-dt*6), giro = (c.dead && morto > .15 ? -Math.PI/2 : 0);
     tilt.rotation.x += (giro - tilt.rotation.x) * k;
     const t = Math.abs(tilt.rotation.x) / (Math.PI/2);
     tilt.position.set(0, .17*t, (tilt.rotation.x > 0 ? .85 : -.85) * t);
@@ -1229,6 +1259,7 @@ function criarBoneco(pBody) {
 
     function attack() {
       if (!state.started || hudEditMode || state.gameOver || state.isReloading || state.fireCooldown > 0) return;
+      if (!getEquippedDef()) { state.fireCooldown = 0.5; return; }
       const def = getEquippedDef();
       if (!def) { showToast('Slot vazio — abre a mochila'); return; }
 
