@@ -10,6 +10,107 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+  <script>
+// ===== Zumbis animados =====
+const Zumbis = (() => {
+  let base = null; const vivos = new Set(), mortos = new Set();
+  new THREE.GLTFLoader().load('zumbi.glb', g => {
+    g.scene.traverse(o => { o.raycast = () => {}; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const m = o.material; if (m.map) m.map.encoding = THREE.LinearEncoding; Object.assign(m, { skinning: true, metalness: 0, roughness: .9, metalnessMap: null, roughnessMap: null }); } });
+    const mx = new THREE.AnimationMixer(g.scene); mx.clipAction(g.animations.find(a => a.name === 'idle')).play(); mx.update(0); g.scene.updateMatrixWorld(true);
+    let head; g.scene.traverse(o => { if (o.isBone && /Head$/.test(o.name)) head = o; });
+    base = { cena: g.scene, anims: g.animations, escala: 1.6 / head.getWorldPosition(new THREE.Vector3()).y };
+  }, undefined, e => console.warn('zumbi.glb não carregou', e));
+  function vestir(z) {
+    const m = THREE.SkeletonUtils.clone(base.cena); m.scale.multiplyScalar(base.escala * (z.userData.type === 'brute' ? 1.15 : 1)); z.add(m);
+    z.children.forEach(c => { if (c !== m && c.isMesh) c.visible = false; });
+    const mx = new THREE.AnimationMixer(m), A = {}; for (const a of base.anims) A[a.name] = mx.clipAction(a);
+    return z.userData.anim = { mx, A, atual: null, antes: z.position.clone(), grito: 0, vez: Math.random() < .5 };
+  }
+  function tocar(v, n) {
+    if (v.atual === n || !v.A[n]) return; const a = v.A[n]; a.reset().fadeIn(.2).play(); if (v.atual) v.A[v.atual].fadeOut(.2); v.atual = n;
+    if (n === 'death' || n === 'dying') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+  }
+  return {
+    update(dt, lista, alvo) {
+      if (!base) return;
+      for (const z of lista) {
+        const d = z.userData, v = d.anim || vestir(z), dx = alvo.x - z.position.x, dz = alvo.z - z.position.z, dist = Math.hypot(dx, dz);
+        const anda = v.antes.distanceTo(z.position) > dt * .2; v.antes.copy(z.position);
+        if (d.alerted || dist < 14) z.rotation.y = Math.atan2(dx, dz);
+        if (d.alerted && !v.avisou) { v.avisou = true; if (dist > 9 && Math.random() < .35) v.grito = 1.6; }
+        v.grito = Math.max(0, v.grito - dt);
+        const perto = dist < 1.6;
+        tocar(v, d.legDisabled ? (d.type === 'runner' ? 'running_crawl' : 'crawl') : perto ? (v.vez ? 'attack' : 'neck_bite') : v.grito ? 'scream' : anda ? (d.type === 'runner' ? 'run' : 'walk') : 'idle');
+        if (dist < 45) v.mx.update(dt);
+      }
+      for (const c of mortos) { c.tempo += dt; if (c.tempo < 4) c.mx.update(dt); }
+    },
+    morrer(z) {
+      const v = z.userData.anim; if (!v) return null;
+      tocar(v, Math.random() < .5 ? 'death' : 'dying'); mortos.add({ mx: v.mx, tempo: 0 }); return z;
+    }
+  };
+})();
+
+// ===== Bairro no estilo sobrevivência, com casas por dentro =====
+const Bairro = (() => {
+  let casas = [];
+  function tex(base, desenhar, rx, ry) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 500; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.07)'; g.fillRect(Math.random()*64|0, Math.random()*64|0, 2, 2); }
+    if (desenhar) desenhar(g);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.magFilter = THREE.NearestFilter; return t;
+  }
+  const risco = (g, x, y, w, h, cor = 'rgba(0,0,0,.35)') => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
+  const tabuas = g => { for (let y = 0; y < 64; y += 10) risco(g, 0, y, 64, 2); };
+  const tijolos = g => { for (let y = 0; y < 64; y += 8) { risco(g, 0, y, 64, 1, '#b9ab98'); for (let x = (y/8%2)*8; x < 64; x += 16) risco(g, x, y, 1, 8, '#b9ab98'); } };
+  const piso = g => { for (let x = 0; x < 64; x += 11) { risco(g, x, 0, 1, 64); risco(g, x, (x*3)%64, 11, 1); } };
+  return {
+    grama: () => tex('#55633a', g => { for (let i = 0; i < 90; i++) risco(g, Math.random()*64|0, Math.random()*64|0, 1, 3, i%2 ? '#6f7d45' : '#454f2e'); }, 60, 60),
+    construir(api) {
+      const { scene, props, addWorldStructure, rand } = api; casas = [];
+      const mesh = (w, h, d, m, x, y, z, pai) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.receiveShadow = true; o.castShadow = h > .1; (pai || scene).add(o); if (!pai) props.push(o); return o; };
+      const mat = (map, cor = 0xffffff) => new THREE.MeshStandardMaterial({ map, color: cor, roughness: .95 });
+      const asfalto = mat(tex('#3d3e3f', null, 3, 40)), calcada = mat(tex('#8d8a82', g => { risco(g,0,0,64,1); risco(g,0,0,1,64); }, 3, 40)), faixa = mat(null, 0xc9a93c);
+      for (const x of [-24, 24]) { mesh(10,.02,140,calcada,x,.005,0); mesh(7,.03,140,asfalto,x,.012,0); for (let z = -66; z < 70; z += 5) mesh(.18,.02,2.4,faixa,x,.03,z); }
+      for (const z of [-30, 14]) { mesh(140,.02,10,calcada,0,.008,z); mesh(140,.03,7,asfalto,0,.018,z); for (let x = -66; x < 70; x += 5) mesh(2.4,.02,.18,faixa,x,.036,z); }
+      const vidro = new THREE.MeshStandardMaterial({ color: 0x24333d, roughness: .2, metalness: .4 }), moldura = mat(null, 0xd8d2c4), madeira = mat(tex('#6a4a2e', tabuas, 1, 1));
+      const estilos = [['#b8b09a', tabuas], ['#8f4f3d', tijolos], ['#7f8c8a', tabuas], ['#a58a66', tabuas], ['#9a6a55', tijolos]];
+      for (const cx of [-42, -11, 11, 42]) for (const cz of [-46, -16, -1, 29, 46]) {
+        if (Math.abs(cx) < 20 && cz > -10 && cz < 10) continue;
+        const W = 9, D = 7.5, H = 2.7, T = .22, [cor, des] = estilos[Math.floor(rand()*estilos.length)], frente = cz < 14 ? 1 : -1;
+        const casa = { x: cx, z: cz, W, D, paredes: [], teto: new THREE.Group() }; casas.push(casa);
+        const parede = (x, z, w, d, lado) => { const p = addWorldStructure(x, z, w, H, d, 0xffffff, 0, 1e9); p.material.map = tex(cor, des, Math.max(w, d)/1.6, H/1.6); p.material.metalness = 0; p.material.transparent = true; casa.paredes.push({ p, lado });
+          if (Math.max(w, d) > 2.4) { const deitada = w > d; mesh(deitada ? 1.4 : T+.06, 1.15, deitada ? T+.06 : 1.4, moldura, 0, .15, 0, p); mesh(deitada ? 1.2 : T+.1, .95, deitada ? T+.1 : 1.2, vidro, 0, .15, 0, p); } };
+        const porta = 1.4, meia = (W - porta)/2;
+        parede(cx - (porta+meia)/2, cz + frente*D/2, meia, T, [0, frente]); parede(cx + (porta+meia)/2, cz + frente*D/2, meia, T, [0, frente]);
+        parede(cx, cz - frente*D/2, W, T, [0, -frente]); parede(cx - W/2, cz, T, D, [-1, 0]); parede(cx + W/2, cz, T, D, [1, 0]);
+        mesh(W, .04, D, mat(tex('#7a5c3c', piso, 4, 3)), cx, .03, cz);
+        addWorldStructure(cx - 3.3, cz - frente*2.7, 1.6, 1.9, .7, 0x5c4330, 0, 80, { label: 'Armário', large: false }, true);
+        addWorldStructure(cx + 3.1, cz - frente*2.7, 2, .9, .8, 0x9aa0a0, 0, 80, { label: 'Cozinha', large: true });
+        mesh(2, .45, 1.5, mat(null, 0x5d6b7d), cx + 3, .25, cz + frente*1.4); mesh(1.3, .08, .8, madeira, cx - 2.6, .75, cz + frente*1.3); mesh(.12, .72, .12, madeira, cx - 2.6, .36, cz + frente*1.3);
+        const telha = mat(tex('#5a3b33', tabuas, 6, 4)), agua = Math.hypot(D/2 + .4, 1.4), ang = Math.atan2(1.4, D/2 + .4);
+        for (const s of [-1, 1]) mesh(W + .6, .12, agua, telha, cx, H + .7, cz + s*(D/4 + .2), casa.teto).rotation.x = s*ang;
+        for (const s of [-1, 1]) mesh(.2, .7, D*.55, mat(tex(cor, des, 3, 1)), cx + s*W/2, H + .35, cz, casa.teto);
+        scene.add(casa.teto); props.push(casa.teto);
+      }
+      const tronco = mat(null, 0x4a3726), folha = mat(tex('#3f5230', null, 2, 2));
+      for (let i = 0; i < 60; i++) { const x = (rand()-.5)*130, z = (rand()-.5)*130;
+        if ([-24,24].some(r => Math.abs(x-r) < 7) || [-30,14].some(r => Math.abs(z-r) < 7) || casas.some(c => Math.abs(x-c.x) < 7 && Math.abs(z-c.z) < 6) || Math.hypot(x, z) < 8) continue;
+        addWorldStructure(x, z, .4, 2.4, .4, 0x4a3726, 0, 1e9).material = tronco;
+        const copa = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3 + rand()*.6, 0), folha); copa.position.set(x, 3.2, z); copa.castShadow = true; scene.add(copa); props.push(copa); }
+    },
+    // como no Zomboid: dentro da casa o telhado some e a parede da frente da câmera fica transparente
+    update(player, camera) {
+      for (const c of casas) {
+        const dentro = Math.abs(player.x - c.x) < c.W/2 && Math.abs(player.z - c.z) < c.D/2; c.teto.visible = !dentro;
+        for (const { p, lado } of c.paredes) p.material.opacity = dentro && ((lado[0] && (camera.x - c.x)*lado[0] > c.W/2 - .4) || (lado[1] && (camera.z - c.z)*lado[1] > c.D/2 - .4)) ? .15 : 1;
+      }
+    }
+  };
+})();
+  </script>
   <script>
 // ===== Personagem com animações do Mixamo (base.glb) =====
 function criarBoneco(pBody) {
@@ -1127,8 +1228,6 @@ function criarBoneco(pBody) {
       clearWorld();
       const rand = seededRandom(state.world.seed || 'ZMB-2026');
       groundMat.map = createGroundTexture(state.world.biome); groundMat.needsUpdate = true; grid.visible = state.world.biome === 'asphalt';
-      addWorldStructure(6, -9, 4.2, 2.2, 0.7, 0x3b4350, 0, 90);
-      addWorldStructure(-9, -12, 5.0, 2.5, 0.7, 0x333944, 0, 110);
       addWorldStructure(-3, -4.5, 1.5, 1.1, 0.8, 0x6b5138, 0, 70, { label: 'Armário', large: false }, true);
       addWorldStructure(3.5, -5, 1.8, 1.0, 0.9, 0x564b3e, 0, 80, { label: 'Baú de Carga', large: true }, true);
       const count = state.world.density === 'low' ? 6 : (state.world.density === 'high' ? 18 : 12) / 3;
@@ -1143,20 +1242,8 @@ function criarBoneco(pBody) {
           addWorldStructure(x, z, w, h, dep, isCrate ? 0x624b35 : 0x3a404a, rand() * Math.PI, 85, isCrate ? { label: 'Caixa Militar', large: rand() > 0.5 } : null, isCrate);
         }
       }
-      grid.visible = false;
-      const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
-      const piso = (x,z,w,d,c,y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,.02,d), mat(c)); m.position.set(x,y,z); m.receiveShadow = true; scene.add(m); props.push(m); };
-      for (const k of [-24, 24]) { piso(k,0,10,120,0x8b8d8f,.005); piso(k,0,7,120,0x2e3033,.02); for (let z=-58; z<60; z+=5) piso(k,z,.18,2.4,0xd9b53a,.04); }
-      for (const k of [-30, 14]) { piso(0,k,120,10,0x8b8d8f,.01); piso(0,k,120,7,0x2e3033,.025); for (let x=-58; x<60; x+=5) piso(x,k,2.4,.18,0xd9b53a,.045); }
-      const paredes = [0xb59a7a,0x8d6f62,0x9aa5a0,0xb8b0a0,0x7b8794], vidro = mat(0x1b2630), porta = mat(0x4a3222), telha = mat(0x6e3b30);
-      for (const x of [-44,-34,-13,13,34,44]) for (const z of [-44,-18,-2,28,42]) {
-        if (Math.abs(x) < 15 && z > -20 && z < 10) continue;
-        const w = 6 + rand()*2, h = 3 + rand()*1.6, d = 5.5 + rand()*2;
-        const casa = addWorldStructure(x, z, w, h, d, paredes[Math.floor(rand()*5)], 0, 1e9);
-        const peca = (g,m,px,py,pz) => { const o = new THREE.Mesh(g,m); o.position.set(px,py,pz); o.castShadow = true; casa.add(o); return o; };
-        const teto = peca(new THREE.ConeGeometry(.75, 1.8, 4), telha, 0, h/2+.9, 0); teto.rotation.y = Math.PI/4; teto.scale.set(w, 1, d);
-        for (const f of [1,-1]) { peca(new THREE.BoxGeometry(1.1,2.1,.08), porta, 0, -h/2+1.05, f*(d/2+.03)); for (const lado of [-1,1]) peca(new THREE.BoxGeometry(1.2,1,.08), vidro, lado*w*.3, -h/2+1.7, f*(d/2+.03)); }
-      }
+      grid.visible = false; groundMat.map = Bairro.grama(); groundMat.color.set(0x9a9a92); groundMat.needsUpdate = true;
+      Bairro.construir({ scene, props, addWorldStructure, rand });
       state.timeOfDay = state.world.startTime; setInputMode(state.world.inputMode || 'KBM'); applyQualitySettings();
     }
 
@@ -1166,7 +1253,7 @@ function criarBoneco(pBody) {
         const dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
         if (d2 < radius * radius) { const d = Math.sqrt(d2) || 0.001, ov = radius - d; pos.x += (dx / d) * ov; pos.z += (dz / d) * ov; }
       }
-      pos.x = Math.max(-36, Math.min(36, pos.x)); pos.z = Math.max(-36, Math.min(36, pos.z));
+      pos.x = Math.max(-66, Math.min(66, pos.x)); pos.z = Math.max(-66, Math.min(66, pos.z));
     }
 
     const player = new THREE.Group(); player.position.set(0, 0, 4); scene.add(player);
@@ -1203,10 +1290,10 @@ function criarBoneco(pBody) {
 
     function killZombie(z) {
       const zp = z.position.clone(), zy = z.rotation.y, zt = z.userData.type;
-      scene.remove(z); const idx = zombies.indexOf(z); if (idx > -1) zombies.splice(idx, 1);
+      const caindo = Zumbis.morrer(z); if (!caindo) scene.remove(z); const idx = zombies.indexOf(z); if (idx > -1) zombies.splice(idx, 1);
       const corpse = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 1.1), new THREE.MeshStandardMaterial({ color: 0x2f343b, roughness: 0.9 }));
-      corpse.position.set(zp.x, 0.14, zp.z); corpse.rotation.y = zy; scene.add(corpse);
-      corpses.push({ mesh: corpse, pos: zp, label: `Cadáver · ${zt}`, items: createLootSet(zt, false) });
+      corpse.position.set(zp.x, 0.14, zp.z); corpse.rotation.y = zy; if (!caindo) scene.add(corpse);
+      corpses.push({ mesh: caindo || corpse, pos: zp, label: `Cadáver · ${zt}`, items: createLootSet(zt, false) });
       if (corpses.length > 10) { const old = corpses.shift(); scene.remove(old.mesh); }
       state.kills++; updateHUD();
     }
@@ -1817,6 +1904,7 @@ function criarBoneco(pBody) {
           if (state.isFirstPerson) { camera.position.lerp(new THREE.Vector3(0, eyeH, -0.08).applyQuaternion(player.quaternion).add(player.position), 0.32); camera.quaternion.slerp(cQuat, 0.35); }
           else { const pivot = new THREE.Vector3(0.65, eyeH * 0.92, 0).applyQuaternion(player.quaternion).add(player.position); camera.position.lerp(pivot.clone().add(new THREE.Vector3(0,0,3.45).applyQuaternion(cQuat)), 0.2); camera.quaternion.slerp(cQuat, 0.25); }
           camera.position.y = Math.max(0.3, camera.position.y);
+          Zumbis.update(dt, zombies, player.position); Bairro.update(player.position, camera.position);
           flashTarget.position.copy(camera.position).addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(cQuat), 12);
 
           for (let i = projectiles.length - 1; i >= 0; i--) {
